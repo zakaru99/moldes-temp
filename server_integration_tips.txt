@@ -1,0 +1,342 @@
+# Molecular Designer Linux Server Integration Guide
+
+## Scope
+This document is a Linux server integration runbook for IT.
+It focuses on deployment, `md_configuration.ini` settings, service wiring, proxy setup, and long-run operations.
+
+## 1) Target Deployment Pattern
+Use one of these two patterns:
+
+1. Single-worker (simple, smaller teams)
+- One `moldes_api_server.py` process.
+- Optional Nginx in front.
+- Good for small/moderate internal usage.
+
+2. Multi-worker (recommended for shared server use)
+- 4+ app workers behind Nginx.
+- Sticky routing is required (sessions are in-process memory).
+- Optional dedicated `acas_server.py` sidecar service.
+
+## 2) Linux Prerequisites
+
+1. OS and runtime
+- Linux host (Ubuntu 22.04/24.04 or equivalent).
+- Python 3.12 runtime compatible with the project environment.
+
+2. Network reachability from server
+- `https://calibr-informatics.scripps.edu/cgi-bin/login.cgi`
+- `https://calibr-informatics.scripps.edu/cgi-bin/smiles.cgi`
+- `https://calibr-informatics.scripps.edu/cgi-bin/calibr_location.cgi`
+- Postgres endpoint used by app DB integrations (`cal-informatics.scripps.edu:3247`).
+
+3. Security/networking
+- Expose only Nginx (typically 443) externally.
+- Keep app worker ports bound to `127.0.0.1`.
+
+4. Paths used in this guide
+- App root: `/opt/molecular_designer`
+- Persistent user data root: `/srv/molecular_designer/data`
+
+## 3) Required `md_configuration.ini` Changes
+
+Edit `/opt/molecular_designer/md_configuration.ini`.
+
+### 3.1 Required in all deployments
+
+```ini
+[paths]
+md_user_data_destination = /srv/molecular_designer/data
+
+[auth]
+default_username =
+default_password =
+auth_autologin_mode = off
+autologin_only_loopback = true
+cookie_secure = true
+session_idle_timeout_s = 28800
+
+[debug]
+debug = false
+debug_chain = false
+api_debug_override = auto
+```
+
+Notes:
+- `default_username/default_password` must be blank in production.
+- Keep `cookie_secure=true` when TLS is terminated at Nginx.
+
+### 3.2 Server section for single-worker
+
+```ini
+[server]
+host = 127.0.0.1
+port = 8765
+spawn_acas = true
+acas_port = 8691
+preload_analogs = true
+```
+
+### 3.3 Server section for multi-worker
+
+```ini
+[server]
+host =
+port =
+spawn_acas = false
+acas_port = 8691
+preload_analogs = true
+```
+
+Why `host` and `port` are blank in multi-worker mode:
+- In this codebase, INI values have higher precedence than CLI/env.
+- Blank values let systemd `--host/--port` per-worker arguments take effect.
+
+### 3.4 Keep DB throttling defaults unless you are intentionally tuning
+Start with existing values in these sections:
+- `[well_db]`
+- `[search_compounds]`
+- `[caches]`
+- `[limits]`
+
+Those defaults already include timeout and concurrency guardrails.
+
+## 4) Install App on Linux
+
+1. Create service account and folders
+
+```bash
+sudo useradd --system --home /opt/molecular_designer --shell /usr/sbin/nologin moldes || true
+sudo mkdir -p /opt/molecular_designer
+sudo mkdir -p /srv/molecular_designer/data
+sudo chown -R moldes:moldes /opt/molecular_designer
+sudo chown -R moldes:moldes /srv/molecular_designer
+```
+
+2. Copy project into app root
+
+```bash
+sudo rsync -a --delete /path/to/repo/ /opt/molecular_designer/
+sudo chown -R moldes:moldes /opt/molecular_designer
+```
+
+3. Create/update virtual environment
+
+```bash
+cd /opt/molecular_designer
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install --upgrade pip
+```
+
+4. Install Python dependencies from `requirements.txt`
+
+```bash
+cd /opt/molecular_designer
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+5. Verify required Python modules in the selected environment
+
+```bash
+cd /opt/molecular_designer
+sudo -u moldes .venv/bin/python - <<'PY'
+import rdkit, psycopg2, requests, openpyxl, docx, lxml
+print('runtime imports ok')
+PY
+```
+
+## 5) systemd Service Setup
+
+## 5.1 Option A: Single-worker service
+Create `/etc/systemd/system/moldes.service`:
+
+```ini
+[Unit]
+Description=Molecular Designer API/UI
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=moldes
+Group=moldes
+WorkingDirectory=/opt/molecular_designer
+ExecStart=/opt/molecular_designer/.venv/bin/python moldes_api_server.py --host 127.0.0.1 --port 8765
+Restart=always
+RestartSec=2
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Enable/start:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now moldes.service
+```
+
+## 5.2 Option B: Multi-worker services (recommended)
+
+Create `/etc/systemd/system/moldes@.service`:
+
+```ini
+[Unit]
+Description=Molecular Designer worker on port %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=moldes
+Group=moldes
+WorkingDirectory=/opt/molecular_designer
+Environment=SPAWN_ACAS=false
+ExecStart=/opt/molecular_designer/.venv/bin/python moldes_api_server.py --host 127.0.0.1 --port %i
+Restart=always
+RestartSec=2
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Optional dedicated sidecar service (`/etc/systemd/system/moldes-acas.service`):
+
+```ini
+[Unit]
+Description=Molecular Designer ACAS sidecar
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=moldes
+Group=moldes
+WorkingDirectory=/opt/molecular_designer
+Environment=ACAS_HOST=127.0.0.1
+Environment=ACAS_PORT=8691
+ExecStart=/opt/molecular_designer/.venv/bin/python -u acas_server.py
+Restart=always
+RestartSec=2
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Enable/start workers + sidecar:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now moldes@8765 moldes@8766 moldes@8767 moldes@8768
+sudo systemctl enable --now moldes-acas.service
+```
+
+## 6) Nginx Reverse Proxy (TLS + sticky routing)
+
+Create/update Nginx site config:
+
+```nginx
+upstream moldes_app {
+    ip_hash;
+    server 127.0.0.1:8765;
+    server 127.0.0.1:8766;
+    server 127.0.0.1:8767;
+    server 127.0.0.1:8768;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name molecular-designer.example.org;
+
+    ssl_certificate     /etc/letsencrypt/live/molecular-designer.example.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/molecular-designer.example.org/privkey.pem;
+
+    location / {
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 300s;
+        proxy_read_timeout 300s;
+        proxy_pass http://moldes_app;
+    }
+}
+```
+
+Validate/reload:
+
+```bash
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+## 7) Post-Deployment Validation
+
+1. Service health
+
+```bash
+curl -sS http://127.0.0.1:8765/health
+curl -sS http://127.0.0.1:8766/health
+curl -sS http://127.0.0.1:8767/health
+curl -sS http://127.0.0.1:8768/health
+```
+
+2. UI reachability
+- Open `https://molecular-designer.example.org/`.
+- Confirm login modal and main grid load.
+
+3. Data path creation
+- Confirm per-user folders appear under `/srv/molecular_designer/data`.
+
+4. systemd status checks
+
+```bash
+sudo systemctl status moldes@8765 --no-pager
+sudo systemctl status moldes-acas --no-pager
+```
+
+## 8) Long-Run Health and Stability
+
+What the app already does internally:
+- Uses bounded LRU caches (prevents unbounded cache growth).
+- Expires idle auth sessions automatically.
+- Enforces timeout/body/work guardrails on expensive requests.
+- Uses bounded semaphores for selected DB/remote fetch concurrency.
+- Rotates logs via rotating handlers.
+
+What IT should still provide externally:
+1. systemd restart policy (`Restart=always`) for all services.
+2. Monitoring for CPU, memory, disk, and worker restart count.
+3. Alerting on Nginx 5xx rates and latency spikes.
+4. Log retention policy and disk usage guardrails.
+5. Planned rolling restarts if memory growth trend exceeds site policy.
+
+Important operational note:
+- Deleted/legacy tab files are archived by app workflows; they are not auto-purged by age.
+- Add a reviewed retention policy for archived JSON if long-term disk growth matters.
+
+## 9) Current Performance Level (for capacity expectation)
+
+From the latest measured matrix on Linux:
+- Basic usage: 500 concurrent users on 4 workers performed well.
+- DB-heavy usage at 500 concurrent users completed but with degraded latency and partial failures.
+
+Interpretation for server IT:
+- 20-50 moderate users is well within comfortable range.
+- 500 heavy DB-active users is a capacity edge case and should not be treated as “fast-path normal.”
+
+## 10) IT Handoff Checklist
+
+1. `md_configuration.ini` edited per this guide.
+2. Production credentials removed from config defaults.
+3. `.venv` created and `python -m pip install -r requirements.txt` completed.
+4. Services installed and enabled in systemd.
+5. Nginx TLS + sticky upstream enabled.
+6. External access limited to Nginx port(s) only.
+7. Health/metrics/log monitoring in place.
+8. Backup and retention policy defined for `/srv/molecular_designer/data`.

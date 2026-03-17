@@ -1,0 +1,892 @@
+<!-- MD_FILE_VERSION: 1.0.009 | CHANGED: 2026-02-25 14-46-21 -->
+<!-- Copyright Information
+=====================
+Copyright (c) 2026, The Scripps Research Institute
+Developed by Dr. Gennadii Grabovyi
+-->
+
+<div class="md-about-root">
+  <div class="md-about-author" role="note" aria-label="About Molecular Designer">
+    <div class="md-about-author-credit">Molecular Designer [Version 1.0.1.1] February 25, 2026</div>
+    <div class="md-about-author-credit">Developed at Scripps Research by Dr. Gennadii Grabovyi</div>
+  </div>
+  <details class="md-about-section">
+	    <summary><span class="md-about-section-title">Acknowledgements</span></summary>
+	    <div class="md-about-section-body">
+	      <h4 class="md-about-h4">Special thanks go to:</h4>
+	      <ul>
+	        <li>Christopher Sherman (csherman@scripps.edu) for introducing the author to the pgAdmin4 and sharing the needed credentials to access the read-only compounds registration database</li>
+	        <li>Rex Rogers (rrogers@scripps.edu) for sharing with the author the credentials to access the read-only ACAS database and a Python script snippet that exemplified how to access it programmatically and put the server-based version of the Molecular Designer to the local Calibr server</li>
+	        <li>Jonathan Tynan (jtynan@scripps.edu) for sharing with the author the credentials and instructions to access the CAS API and a Python script snippet that exemplified how to access it programmatically</li>
+	        <li>Gregg McDavid (gregg.mcdavid@gmail.com) who provided the author with a standalone developing workstation</li>
+          <li>Dr. Malina Bakowski (mbakowski@scripps.edu) who suggested to add the geometric mean and standard deviation numerical assays data viewing modes</li>
+          <li>Dr. Vân Nguyen-Tran (vnguyent@scripps.edu) who suggested to add the name-based compounds look up to the "Paste Compounds Data" dashed card</li>
+          <li>Dr. Arnab Chatterjee (achatterjee@scripps.edu) who suggested to add importing of the LiveDesign-based reports</li>
+	        <li>VS Code and a Codex who established the coding environment</li>
+	      </ul>
+
+	      <p>
+	        This project is built on top of excellent open-source software. We gratefully acknowledge the authors and maintainers of:
+	      </p>
+
+	      <h4 class="md-about-h4">Core technologies</h4>
+	      <ul>
+	        <li>Python (server runtime): 3.12.3</li>
+	        <li>Ketcher (chemical structure editor): 3.7.0 — Apache-2.0</li>
+	        <li>RDKit (cheminformatics toolkit): 2025.9.3 — BSD-3-Clause</li>
+          <li>CAS SciFinder API</li>
+          <li>PubChem API</li>
+	      </ul>
+
+      <h4 class="md-about-h4">Python packages used by the server</h4>
+      <div class="md-about-table-wrap" role="region" aria-label="Python packages acknowledgements">
+        <table class="md-about-table">
+          <thead>
+            <tr>
+              <th>Package</th>
+              <th>Version</th>
+              <th>License</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>rdkit</td><td>2025.9.3</td><td>BSD-3-Clause</td></tr>
+            <tr><td>numpy</td><td>1.26.4</td><td>BSD-3-Clause</td></tr>
+            <tr><td>openpyxl</td><td>3.1.5</td><td>MIT</td></tr>
+            <tr><td>python-docx</td><td>1.2.0</td><td>MIT</td></tr>
+            <tr><td>psycopg2-binary</td><td>2.9.11</td><td>LGPL with exceptions</td></tr>
+            <tr><td>requests</td><td>2.32.5</td><td>Apache-2.0</td></tr>
+            <tr><td>lxml</td><td>6.0.2</td><td>BSD-3-Clause</td></tr>
+            <tr><td>pillow</td><td>12.0.0</td><td>MIT-CMU</td></tr>
+            <tr><td>urllib3</td><td>2.5.0</td><td>MIT</td></tr>
+            <tr><td>certifi</td><td>2026.1.4</td><td>MPL-2.0</td></tr>
+            <tr><td>charset-normalizer</td><td>3.4.4</td><td>MIT</td></tr>
+            <tr><td>idna</td><td>3.11</td><td>BSD-3-Clause</td></tr>
+            <tr><td>typing_extensions</td><td>4.15.0</td><td>PSF-2.0</td></tr>
+            <tr><td>et_xmlfile</td><td>2.0.0</td><td>MIT</td></tr>
+            <tr><td>pip</td><td>25.3</td><td>MIT</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="muted" style="margin-top:10px">
+        Licenses and versions are shown for transparency and may vary between deployments.
+      </p>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Overview</span></summary>
+    <div class="md-about-section-body">
+      <p>
+        Molecular Designer is a web app for organizing/analyzing/designing small molecules and peptides in a spreadsheet-like table. Each row is one
+        molecule/peptide (ADC support is in development), and each column is one piece of information (Structure, Structure ID, properties,
+        registration fields, assays, notes, etc.). The main-grid data table can be enriched with identifiers, calculated physiochemical
+        properties, fetched assay data directly from the databases (ACAS etc.), rich analytical tools such as filtering, SAR (in development),
+        charting (in development), diverse data viewing  modes (standard table, reverse table (in development)), cards (in development) and various
+        import/export features, including Patent-friendly Word document exports.
+      </p>
+
+      <h4 class="md-about-h4">The three most important ideas</h4>
+      <ol>
+        <li>Tabs: you can keep multiple worksheets open (e.g., “Set 1”, “SAR round 2”, “QC failures”).</li>
+        <li>Columns: add columns when you need more information (properties, identifiers, assays, custom notes).</li>
+        <li>Structure ID: if your environment is connected to the database, Molecular Designer can look up official identifiers and data for each structure.</li>
+      </ol>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Screen tour</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Top bar</h4>
+      <ul>
+        <li>Server status: “Live” means the local server is reachable; “Offline” means some actions won’t work.</li>
+        <li>User: shows your current user (or Guest). Click it to switch user or log out.</li>
+        <li>Real-Time Messages: short status updates appear in the center (imports, lookups, errors). You can open the log from its menu.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Left dock (vertical buttons)</h4>
+      <ul>
+        <li><strong>Import</strong> (down arrow): import a report file (JSON) into new tab(s).</li>
+        <li><strong>Export</strong> (document icon): export the current tab or all tabs.</li>
+        <li><strong>Compounds</strong> (⌬): drawing and paste entry points.</li>
+        <li><strong>Data</strong> (grid icon): add properties, identifiers, registration fields, and assays as columns.</li>
+        <li><strong>Filter</strong> (funnel icon): create filters to show only rows that match your criteria.</li>
+        <li><strong>Peptide Designer Functions</strong> (PD): Break Down peptides, compare rows, and set residue viewing mode.</li>
+        <li><strong>Theme</strong> (sun/moon): switch light/dark theme.</li>
+        <li><strong>Settings</strong> (gear): performance limits and display options.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Main table</h4>
+      <ul>
+        <li>Each row is one molecule.</li>
+        <li>The <strong>Structure</strong> column shows a depiction for small molecules (and SMILES text for large molecules).</li>
+        <li>Peptide rows can show residue columns after you run <strong>Break Down Peptides</strong>.</li>
+      </ul>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Getting started</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Step 1 — Choose access mode</h4>
+      <ul>
+        <li>Look at the top-right corner for User.</li>
+        <li>If you see a welcome dialog, choose <strong>Login</strong> (full features) or <strong>Guest</strong> (limited).</li>
+        <li>Guest mode lets you work with structures, but database-backed features (many identifiers, assays, analogs) may be disabled.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Step 2 — Add your first molecule</h4>
+      <ul>
+        <li>Use the left dock button <strong>Compounds</strong> (⌬).</li>
+        <li>Either draw a molecule in Ketcher and click <strong>Add to Table</strong>, or paste identifiers into <strong>Paste Compounds Data</strong> and click <strong>Add to Table</strong>.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Step 3 — Add helpful columns</h4>
+      <ul>
+        <li>Open the <strong>Data</strong> pane (grid icon in the left dock).</li>
+        <li>Click a field such as <strong>Molecular Weight</strong>, <strong>Molecular Formula</strong>, or an assay to add it as a column.</li>
+      </ul>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">User vs Guest access (what changes)</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Login (User mode)</h4>
+      <ul>
+        <li>Enables database-backed features such as identifier resolution, registration fields, many assay workflows, and Search Compounds.</li>
+        <li>Allows Import Tabs browsing from both <strong>This User</strong> and <strong>All Users</strong> sources (depending on permissions).</li>
+      </ul>
+
+      <h4 class="md-about-h4">Guest mode</h4>
+      <ul>
+        <li>You can still draw, paste, edit, filter, import, and export structures.</li>
+        <li>Many database-backed features may be unavailable, and some lookups may return limited information.</li>
+        <li><strong>Search Compounds</strong> is hidden in Guest mode.</li>
+        <li><strong>Import Tabs → From All Users</strong> is disabled in Guest mode.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Paste behavior in both modes</h4>
+      <p>
+        Paste Compounds Data is available in both modes. In User mode, the app first tries database-backed identifier resolution and then uses PubChem for unresolved terms.
+        In Guest mode, database-backed resolution may be skipped or limited, but PubChem query fallback is still available.
+      </p>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Import (bring data into Molecular Designer)</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Import a JSON report</h4>
+      <ol>
+        <li>Click <strong>Import</strong> (down arrow) in the left dock.</li>
+        <li>Select a <code>.json</code> file previously exported from Molecular Designer.</li>
+        <li>The import creates one or more new tabs.</li>
+      </ol>
+
+      <h4 class="md-about-h4">Import an SDF file</h4>
+      <ol>
+        <li>Open the <strong>Compounds</strong> pane (⌬).</li>
+        <li>Drag and drop a <code>.sdf</code> file into <strong>Paste Compounds Data</strong>.</li>
+        <li>In the Import SDF dialog, choose the field that should populate the <strong>Structure (SMILES)</strong> column.</li>
+        <li>Select which SDF tags should be imported as columns (you can skip tags you don’t need).</li>
+        <li>Click <strong>Import</strong>. A new tab is created.</li>
+      </ol>
+      <p class="muted">Tip: SDF tags become table columns, so you can export them again or copy them to Excel.</p>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Import Tabs (This User / All Users / Third Party)</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Open Import Tabs</h4>
+      <ul>
+        <li>Click <strong>Import</strong> (down arrow) in the left dock to open the Import Tabs pane.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Choose a source</h4>
+      <ul>
+        <li><strong>From This User</strong>: list tabs saved for your current account.</li>
+        <li><strong>From All Users</strong>: list tabs across users (when allowed by your mode/permissions).</li>
+        <li><strong>From Third Party</strong>: import Molecular Designer JSON exports or LiveDesign-based report files.</li>
+      </ul>
+
+      <h4 class="md-about-h4">From Third Party (quick start)</h4>
+      <ul>
+        <li>Click <strong>From Third Party</strong>, then choose whether this is a <strong>LiveDesign-based import</strong>.</li>
+        <li>Choose <strong>No</strong> to run the existing JSON import flow.</li>
+        <li>Choose <strong>Yes</strong> to import one LiveDesign file: <code>.csv</code>, <code>.xlsx</code>, <code>.xls</code>, <code>.sdf</code>, or <code>.sd</code>.</li>
+        <li>For Excel files, Molecular Designer prompts you to choose the sheet before import.</li>
+        <li>Before data is added, review the mapping summary and pick one of the import options (mapped only, mapped+unmapped, mapped+all, or abort).</li>
+        <li>Identifier priority for compound resolution is <strong>LicensePlate</strong> → <strong>Lot Corp Name</strong> → <strong>SMILES</strong>; rows missing all identifiers are skipped only after user confirmation.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Actions in the Import Tabs list</h4>
+      <ul>
+        <li><strong>Display</strong>: load selected tabs into the current UI.</li>
+        <li><strong>Copy</strong>: create owned copies of selected tabs.</li>
+        <li><strong>Hide / Unhide</strong>: change list visibility of selected tabs.</li>
+        <li><strong>Delete</strong>: move selected tab files into the deleted archive area.</li>
+      </ul>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Tabs (worksheets)</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Create a tab</h4>
+      <ul>
+        <li>Click the + button at the right side of the tab bar.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Rename a tab</h4>
+      <ul>
+        <li>Double-click the tab name.</li>
+        <li>Type a new name and confirm.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Reorder tabs</h4>
+      <ul>
+        <li>Click and drag a tab left or right.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Close a tab</h4>
+      <ul>
+        <li>Click the × on the tab.</li>
+        <li>Confirm. (Closing a tab discards unsaved data in that tab.)</li>
+      </ul>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Tab autosave and persistence</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">How tab saving works</h4>
+      <ul>
+        <li>Tabs are autosaved in the background as you work.</li>
+        <li>Very new empty tabs may not create on-disk files until meaningful content is added.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Concurrent edits protection</h4>
+      <ul>
+        <li>If concurrent editing is detected, Molecular Designer avoids overwriting and saves your changes as a conflict copy.</li>
+        <li>A message appears so you know extra copy tabs/files were created.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Recovering and reviewing stored tabs</h4>
+      <ul>
+        <li>Use <strong>Import Tabs</strong> to browse stored tabs, check their visibility, and bring selected tabs into the UI.</li>
+        <li><strong>UI Status</strong> shows whether a listed tab is already currently displayed in your tab strip.</li>
+      </ul>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Add molecules (three methods)</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Method A — Draw in Ketcher</h4>
+      <ol>
+        <li>Open the <strong>Compounds</strong> pane (⌬).</li>
+        <li>Draw your structure in Ketcher (the embedded drawing tool).</li>
+        <li>Click <strong>Add to Table</strong>.</li>
+      </ol>
+      <p class="muted">Tip: if Ketcher is unavailable in your environment, Molecular Designer will show a message and you can still paste SMILES.</p>
+
+      <h4 class="md-about-h4">Method B — Paste identifiers or a spreadsheet table</h4>
+      <ol>
+        <li>Open the <strong>Compounds</strong> pane (⌬).</li>
+        <li>Paste into <strong>Paste Compounds Data</strong>.</li>
+        <li>Click <strong>Add to Table</strong>.</li>
+      </ol>
+      <p>Supported inputs include:</p>
+      <ul>
+        <li>Single identifiers (one per line or mixed): SMILES, Structure ID, Calibr ID, J-vial / PK-vial identifiers, and wellplate references.</li>
+        <li>Spreadsheet-like tables (copied from Excel/Google Sheets) with headers in any position.</li>
+        <li><code>SDF (.sdf)</code> files: drag and drop an SDF to import structures and SD tags into a new tab.</li>
+      </ul>
+      <p class="muted">If the first row is ambiguous, Molecular Designer may ask whether it should be treated as headers.</p>
+
+      <h4 class="md-about-h4">Method C — Import a JSON report</h4>
+      <ol>
+        <li>Click <strong>Import</strong> (down arrow) in the left dock.</li>
+        <li>Select a <code>.json</code> file previously exported from Molecular Designer.</li>
+        <li>Imported data is added as new tab(s). Existing tabs are not modified.</li>
+      </ol>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Paste Compounds Data: resolution pipeline</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">What the app detects from your paste</h4>
+      <ul>
+        <li>Single-term lists (one term per line) and spreadsheet-like tables are both supported.</li>
+        <li>The app checks for SMILES, identifier columns, and PubChem query-like columns.</li>
+        <li>If multiple columns are plausible, you may be asked to pick which column to use.</li>
+        <li>If first-row header detection is uncertain, you may be asked whether the first row is headers.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Lookup order for identifier/query imports</h4>
+      <ol>
+        <li>Try existing identifier resolution first (when available for your mode).</li>
+        <li>Collect unresolved terms.</li>
+        <li>Run PubChem fallback per unresolved term.</li>
+      </ol>
+
+      <h4 class="md-about-h4">After lookup</h4>
+      <ul>
+        <li>Resolved rows are validated and inserted.</li>
+        <li>Duplicate rows are skipped.</li>
+        <li>Unresolved terms are reported in Real-Time Messages.</li>
+      </ul>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">PubChem fallback and candidate selection</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Candidate selection behavior</h4>
+      <ul>
+        <li>For each unresolved term, up to three PubChem candidates are requested.</li>
+        <li>If one candidate is returned, it is used automatically.</li>
+        <li>If multiple candidates are returned, you are asked to choose one (or skip that term).</li>
+      </ul>
+
+      <h4 class="md-about-h4">What gets added to the table</h4>
+      <ul>
+        <li>Chosen PubChem rows are inserted using the selected SMILES.</li>
+        <li>The app adds metadata columns (if needed): <strong>PubChem Query</strong>, <strong>PubChem Selected Name</strong>, <strong>PubChem CID</strong>, and <strong>PubChem Match Score</strong>.</li>
+        <li>If a term is skipped or unresolved, that term is not imported.</li>
+      </ul>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Table basics (select, copy, edit, resize)</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Select rows (checkboxes)</h4>
+      <ul>
+        <li>Use the leftmost checkbox column to select rows.</li>
+        <li>The checkbox in the header selects all currently visible rows.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Select a rectangular block (Excel-style)</h4>
+      <ul>
+        <li>Click a cell, then drag to select a rectangle.</li>
+        <li>Shift-click extends the selection.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Copy</h4>
+      <ul>
+        <li><code>Ctrl/Cmd+C</code> copies:
+          <ul>
+            <li>Selected rows (if any rows are checkbox-selected), otherwise</li>
+            <li>The rectangular cell selection.</li>
+          </ul>
+        </li>
+        <li>Copied data uses tab-separated text, so it pastes cleanly into Excel.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Paste into a rectangle</h4>
+      <ol>
+        <li>Select a rectangular area in the table.</li>
+        <li>Press <code>Ctrl/Cmd+V</code>.</li>
+        <li>Molecular Designer pastes clipboard rows/columns into the selected area.</li>
+      </ol>
+      <p class="muted">Tip: pasting is designed for custom columns (notes, grouping, user annotations).</p>
+
+      <h4 class="md-about-h4">Edit a custom column cell</h4>
+      <ul>
+        <li>Double-click a cell in a custom column to edit.</li>
+        <li>Press <code>Enter</code> to save or <code>Esc</code> to cancel.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Resize columns</h4>
+      <ul>
+        <li>Drag the divider on the right edge of a column header.</li>
+        <li>Some columns may auto-adjust when new content appears.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Resize row height</h4>
+      <ul>
+        <li>Drag the row-height resize handle (at the bottom of a row) to make structures and residue depictions larger or smaller.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Reorder columns</h4>
+      <ul>
+        <li>Drag a column header left or right to reposition it.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Sort rows</h4>
+      <ul>
+        <li>Click a column header to sort by that column.</li>
+        <li>Click again to reverse the sort direction.</li>
+      </ul>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Freeze (pin) rows and columns</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Freeze a row (pin to top)</h4>
+      <ol>
+        <li>Open the row menu from the leftmost checkbox column.</li>
+        <li>Choose <strong>Freeze</strong>.</li>
+      </ol>
+      <p class="muted">Frozen rows stay at the top while you scroll, making comparisons easier.</p>
+
+      <h4 class="md-about-h4">Unfreeze a row</h4>
+      <ol>
+        <li>Open the row menu again.</li>
+        <li>Choose <strong>Unfreeze</strong>.</li>
+      </ol>
+
+      <h4 class="md-about-h4">Freeze a column</h4>
+      <ol>
+        <li>Right-click a column header.</li>
+        <li>Choose <strong>Freeze Column</strong>.</li>
+      </ol>
+
+      <h4 class="md-about-h4">Unfreeze a column</h4>
+      <p>Repeat the same action to toggle frozen state off.</p>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Add, rename, duplicate, and delete columns</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Add a custom column (notes, grouping, etc.)</h4>
+      <ol>
+        <li>Right-click a column header near where you want the new column.</li>
+        <li>Choose <strong>Add New Column</strong>.</li>
+        <li>A new editable column appears. Double-click cells to type.</li>
+      </ol>
+
+      <h4 class="md-about-h4">Rename a custom column</h4>
+      <ol>
+        <li>Right-click that column header.</li>
+        <li>Choose <strong>Rename Column</strong>.</li>
+      </ol>
+
+      <h4 class="md-about-h4">Duplicate a custom column</h4>
+      <ol>
+        <li>Right-click the column header.</li>
+        <li>Choose <strong>Duplicate Column</strong>.</li>
+      </ol>
+
+      <h4 class="md-about-h4">Delete a custom column</h4>
+      <ol>
+        <li>Right-click the column header.</li>
+        <li>Choose <strong>Delete Column</strong>.</li>
+      </ol>
+      <p class="muted">Tip: columns added from the Data pane (properties/identifiers/assays) are read-only and are managed by adding/removing those fields.</p>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Data pane (add properties, identifiers, and assays)</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Open the Data pane</h4>
+      <ul>
+        <li>Click the <strong>Data</strong> button (grid icon) in the left dock.</li>
+        <li>Use the search box at the top to find a field quickly.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Add general properties (computed from structure)</h4>
+      <ol>
+        <li>In the Data pane, open General Properties.</li>
+        <li>Click an item such as <strong>Molecular Weight</strong>, <strong>TPSA</strong>, <strong>cLogP</strong>, etc.</li>
+        <li>A new column appears in the table and values will be calculated automatically.</li>
+      </ol>
+
+      <h4 class="md-about-h4">Add identifiers and registration fields (database-backed)</h4>
+      <p>
+        If your environment supports database access, the Data pane can add “Identifiers” and “Registration Info” columns.
+        These columns populate based on each row’s <strong>Structure ID</strong>.
+      </p>
+      <ul>
+        <li>If a structure has multiple lots, values may appear on multiple lines.</li>
+        <li>Some columns support lot view for a more detailed, line-by-line layout.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Structure ID (how to get it)</h4>
+      <p>
+        Structure ID is the key that connects a structure to many database-backed fields (registration info, wells, assays, inventory).
+      </p>
+      <ol>
+        <li>Add the <strong>Structure ID</strong> column from the Data pane (Identifiers section).</li>
+        <li>Make sure each row has a valid <strong>SMILES</strong> in the Structure column.</li>
+        <li>When connected, Molecular Designer will look up the Structure ID in the background.</li>
+      </ol>
+      <p class="muted">
+        Tip: if Structure ID lookup is not available (or you are in Guest mode), you can still work with structures,
+        but database-backed columns may remain empty.
+      </p>
+
+      <h4 class="md-about-h4">Inventory columns (CMG inventory)</h4>
+      <p>
+        Inventory columns are useful to see whether material is available (and in what amount).
+      </p>
+      <ol>
+        <li>Add an inventory column from the Data pane (Registration Info section), such as:
+          <ul>
+            <li><strong>CMG inventory (solid)</strong>: shows current weight (mg) and barcode.</li>
+            <li><strong>CMG inventory (liquid)</strong>: shows volume (µL) and barcode.</li>
+          </ul>
+        </li>
+        <li>Inventory values populate based on the row’s <strong>Structure ID</strong>.</li>
+      </ol>
+
+      <h4 class="md-about-h4">CAS SciFinder info (on-demand)</h4>
+      <p>
+        CAS SciFinder info is requested only when you ask for it (it does not auto-fetch).
+      </p>
+      <ol>
+        <li>Add <strong>CAS SciFinder info</strong> from the Data pane (Registration Info section).</li>
+        <li>In the table, click <strong>Request</strong> in a cell to fetch SciFinder results for that row’s structure.</li>
+        <li>If needed, click <strong>Retry</strong>.</li>
+      </ol>
+
+      <h4 class="md-about-h4">Add assay columns</h4>
+      <p>
+        Assay columns populate based on each row’s <strong>Structure ID</strong>. Some assays provide multiple measurements per compound.
+      </p>
+      <ul>
+        <li>You can change how an assay column displays values (average, standard deviation, latest value, etc.) using <strong>Data view mode</strong> in the column header menu.</li>
+      </ul>
+
+	      <h4 class="md-about-h4">Assay “Data view mode” (average, SD, latest, …)</h4>
+	      <ol>
+	        <li>Right-click an assay column header.</li>
+	        <li>Choose <strong>Data view mode</strong>.</li>
+	        <li>Select how to summarize the values:
+	          <ul>
+	            <li>Average</li>
+	            <li>Standard deviation</li>
+	            <li>Reporting format (average ± SD)</li>
+	            <li>Unaggregated (show all values)</li>
+	            <li>Latest / earliest / min / max</li>
+	          </ul>
+	        </li>
+	        <li>Choose whether averages/SD are computed as <strong>Arithmetic</strong> or <strong>Geometric</strong>:
+	          <ul>
+	            <li><strong>Arithmetic</strong>: the standard mean and standard deviation in linear space.</li>
+	            <li><strong>Geometric</strong>: computed in log10 space (geometric mean and geometric SD), then converted back.
+	              Non-positive values are ignored for geometric calculations.</li>
+	            <li>When both Average and SD are set to Geometric, the reporting label becomes <strong>GM ×/÷ GSD</strong> (geometric mean with geometric SD).</li>
+	          </ul>
+	        </li>
+	        <li>Adjust decimal places and units if needed.</li>
+	      </ol>
+
+      <h4 class="md-about-h4">“Available assays” helper</h4>
+      <ol>
+        <li>Add the <strong>Available assays</strong> column from the Data pane.</li>
+        <li>In the table, each cell lists available protocol/assay pairs for that Structure ID.</li>
+        <li>Click a line inside the cell to automatically add that assay as its own column.</li>
+      </ol>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Filter pane (focus on what matters)</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Open the Filter pane</h4>
+      <ul>
+        <li>Click the <strong>Filter</strong> button (funnel icon) in the left dock.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Add a new filter</h4>
+      <ol>
+        <li>Click <strong>Add New Filter</strong>.</li>
+        <li>Select the column you want to filter by.</li>
+        <li>Choose the filter type and settings (numeric range, text values, or structure filter depending on the column).</li>
+        <li>Click <strong>Apply</strong> inside the filter card.</li>
+      </ol>
+
+      <h4 class="md-about-h4">Activate / deactivate filters</h4>
+      <ul>
+        <li>Use <strong>Activate All</strong> and <strong>Deactivate All</strong> to toggle all filters in the current tab.</li>
+        <li>Filters are saved per tab.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Delete filters</h4>
+      <ul>
+        <li>Use <strong>Delete All Filters</strong> to remove all filters in the current tab.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Residue filter (peptides)</h4>
+      <ul>
+        <li>Right-click a residue column header.</li>
+        <li>Choose <strong>Filter by Residue</strong>, then select residue(s) to include.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Structure filters (substructure/exact)</h4>
+      <p>
+        Some filter types let you use a drawn structure to match rows by exact match or substructure match.
+        These are especially useful for analog searching within your own table.
+      </p>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Search Compounds pane (database discovery)</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">When to use Search Compounds</h4>
+      <ul>
+        <li>Use Search Compounds when you want to pull additional compounds from the compounds database using filter criteria.</li>
+        <li>This feature requires Login mode (it is not available in Guest mode).</li>
+      </ul>
+
+      <h4 class="md-about-h4">Basic workflow</h4>
+      <ol>
+        <li>Open <strong>Search Compounds</strong> from the left dock.</li>
+        <li>Add one or more search filters and activate the filters you want.</li>
+        <li>Click <strong>Initiate Search</strong>.</li>
+        <li>Choose whether results should be added to the current tab or split into new tab(s).</li>
+      </ol>
+
+      <h4 class="md-about-h4">How results are handled</h4>
+      <ul>
+        <li>Rows already present in your current tab (same Structure ID) are not re-added.</li>
+        <li>Tab row limits are respected; extra hits are skipped with a clear message.</li>
+      </ul>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Peptide Designer Functions</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Break Down Peptides</h4>
+      <p>
+        Break Down turns peptide SMILES into residue-by-residue columns so you can inspect and modify peptides at specific positions.
+      </p>
+      <ol>
+        <li>Open the <strong>PD</strong> pane.</li>
+        <li>Click <strong>Break Down Peptides</strong>.</li>
+        <li>Peptide rows will gain residue columns (and staple columns if present).</li>
+      </ol>
+      <p class="muted">If a row is not a peptide, it will be skipped without turning into an error.</p>
+
+      <h4 class="md-about-h4">Residue viewing mode</h4>
+      <p>
+        In the PD pane, choose how residues are displayed:
+      </p>
+      <ul>
+        <li><strong>1-letter</strong>: compact peptide view.</li>
+        <li><strong>3-letter</strong>: common residue abbreviations.</li>
+        <li><strong>mixed</strong>: 1-letter where possible, otherwise 3-letter.</li>
+        <li><strong>smiles</strong>: show residue SMILES text.</li>
+        <li><strong>structures</strong>: show residue depictions (when available).</li>
+      </ul>
+
+      <h4 class="md-about-h4">Edit a residue</h4>
+      <ol>
+        <li>Right-click a residue cell in the table.</li>
+        <li>Choose <strong>Edit Residue</strong>.</li>
+        <li>Modify the residue in the editor and click <strong>Done</strong>.</li>
+      </ol>
+
+      <h4 class="md-about-h4">Find commercial analogs for a residue</h4>
+      <ol>
+        <li>Right-click a residue cell.</li>
+        <li>Choose <strong>Find Commercial Analogs</strong>.</li>
+        <li>Use filters (range sliders) to narrow results, then click <strong>Select</strong> on an analog.</li>
+      </ol>
+      <ul>
+        <li>Use <strong>Full Library</strong> to switch between “analogs near your residue” and the full building block library.</li>
+        <li>In the analogs table, you can right-click the <strong>Structure</strong> header and run a <strong>Substructure Search</strong> to filter the library by a drawn query.</li>
+      </ul>
+      <p>
+        When you select an analog, Molecular Designer stages that change for assembly.
+        The original row is kept intact until you assemble.
+      </p>
+
+      <h4 class="md-about-h4">Assemble staged residue edits (create a new molecule)</h4>
+      <ol>
+        <li>After you edit residues or select analogs, the row becomes “staged”.</li>
+        <li>In the <strong>Structure</strong> cell, click <strong>Assemble</strong>.</li>
+        <li>A new row is created directly below the original row with the updated structure.</li>
+      </ol>
+
+      <h4 class="md-about-h4">Compare to a selected row (highlight differences)</h4>
+      <ol>
+        <li>Select exactly one row using the checkbox.</li>
+        <li>Open the <strong>PD</strong> pane and click <strong>Compare to a Selected Row</strong>.</li>
+        <li>Other peptide rows will highlight residue differences relative to the comparison row.</li>
+        <li>To clear comparison, click <strong>Clear Comparison</strong>.</li>
+      </ol>
+
+      <h4 class="md-about-h4">Staples (view)</h4>
+      <ul>
+        <li>If Break Down detects staples, staple columns appear.</li>
+        <li>Use the small <strong>eye</strong> button in a staple cell to zoom and view the staple structure.</li>
+      </ul>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Structure viewing and editing</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Structure column rendering</h4>
+      <ul>
+        <li>Small molecules render as structure thumbnails.</li>
+        <li>Very large molecules may display SMILES text instead (for speed and readability).</li>
+        <li>You can force “Structure as SMILES” rendering from <strong>Settings → Structures Renderings</strong>.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Zoom a structure</h4>
+      <ul>
+        <li>Use the eye button (when available) to open the zoom view.</li>
+        <li>Use <strong>Fit</strong>, <strong>+</strong>, and <strong>-</strong> to adjust the view.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Edit an entire molecule</h4>
+      <ol>
+        <li>Right-click the Structure cell (or use the context menu).</li>
+        <li>Choose <strong>Edit Molecule</strong>.</li>
+        <li>Edit the full structure in the editor and click <strong>Done</strong>.</li>
+      </ol>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Export (share, report, archive)</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Open Export</h4>
+      <ul>
+        <li>Click <strong>Export</strong> (document icon) in the left dock.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Choose a format</h4>
+      <ul>
+        <li><strong>JSON</strong>: best for saving and re-importing into Molecular Designer.</li>
+        <li><strong>Text (.txt)</strong>: simple text output.</li>
+        <li><strong>Excel (.csv)</strong>: opens in Excel; good for quick sharing.</li>
+        <li><strong>Excel (.xlsx)</strong>: richer Excel output; generated by the local server.</li>
+        <li><strong>Word (.docx)</strong>: report-style export with options for columns and structures.</li>
+        <li><strong>SDF (.sdf)</strong>: structure + SD tags for chemistry workflows (current tab export is supported).</li>
+      </ul>
+      <p>
+        SDF export notes:
+      </p>
+      <ul>
+        <li>Exports the current tab’s rows that have a non-empty structure (SMILES).</li>
+        <li>Writes structures as V3000 mol blocks.</li>
+        <li>Includes table columns as SD tags (so values travel with the structure).</li>
+      </ul>
+
+      <h4 class="md-about-h4">Choose a scope</h4>
+      <ul>
+        <li><strong>Current Tab</strong>: export only the active worksheet.</li>
+        <li><strong>All Tabs</strong>: export all worksheets together (where supported by format).</li>
+      </ul>
+
+      <h4 class="md-about-h4">Word export options</h4>
+      <ul>
+        <li><strong>All columns</strong> vs <strong>Custom columns</strong></li>
+        <li><strong>Portrait</strong> vs <strong>Landscape</strong></li>
+        <li><strong>Structures as pictures</strong> vs <strong>Structures as SMILES</strong></li>
+      </ul>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Diagnostics and Real-Time Messages</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Real-Time status line</h4>
+      <ul>
+        <li>The top-bar Real-Time Messages area shows progress for imports, lookups, and long-running tasks.</li>
+        <li>Messages include useful counters (for example inserted rows, duplicates, unresolved terms, or skipped rows).</li>
+      </ul>
+
+      <h4 class="md-about-h4">When something fails</h4>
+      <ul>
+        <li>Dialog messages usually describe the failing stage (for example identifier resolution, PubChem lookup, or search request).</li>
+        <li>The Real-Time log often includes extra details for unresolved identifiers/query terms.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Practical troubleshooting flow</h4>
+      <ol>
+        <li>Confirm server status is <strong>Live</strong>.</li>
+        <li>Re-run the action with a smaller set of rows/terms.</li>
+        <li>Check the Real-Time log for the exact failing stage and unresolved terms.</li>
+      </ol>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Troubleshooting and tips</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">“Offline” server status</h4>
+      <ul>
+        <li>If the top-right status shows <code>Offline</code>, actions like Break Down and some exports may be disabled.</li>
+        <li>Please follow your lab’s deployment instructions or contact your administrator to restore the local server.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Guest mode limitations</h4>
+      <ul>
+        <li>Database-backed features may be disabled (some identifiers, registration fields, assays, analogs, Structure ID lookup).</li>
+        <li>You can still draw, paste, edit, and export structures.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Performance tips for large datasets</h4>
+      <ul>
+        <li>Use <strong>Settings → Max rows per tab</strong> and <strong>Max tabs</strong> to control import size.</li>
+        <li>Use filters to focus on a subset of rows.</li>
+        <li>Prefer exporting only the current tab when working with very large datasets.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Keyboard shortcuts</h4>
+      <ul>
+        <li><code>Ctrl/Cmd+C</code>: copy selected rows or selected cell rectangle.</li>
+        <li><code>Ctrl/Cmd+V</code>: paste into a selected cell rectangle.</li>
+        <li><code>Esc</code>: close menus and dialogs.</li>
+      </ul>
+    </div>
+  </details>
+
+<details class="md-about-section">
+    <summary><span class="md-about-section-title">Log changes</span></summary>
+    <div class="md-about-section-body">
+      <h4 class="md-about-h4">Version 1.0.1.1 (current version), changes since the version 1.0.1.0</h4>
+      <ul>
+        <li>Added a full LiveDesign-based Third-Party import pipeline with an explicit Yes/No mode chooser and support for <code>.csv</code>, <code>.xlsx</code>, <code>.xls</code>, <code>.sdf</code>, and <code>.sd</code> files.</li>
+        <li>Implemented LiveDesign mapping workflow controls, including Excel sheet selection, identifier-priority resolution (LicensePlate → Lot Corp Name → SMILES), missing-identifier confirmation, and a final mapping summary with import-action choices.</li>
+        <li>Extended import behavior to support destination selection (create new tab by default or append), mapped Molecular Designer data columns with fetched/derived values, and optional preservation of imported columns using a <code>(LiveDesign import)</code> suffix.</li>
+        <li>Refined LiveDesign modal UX and safety behavior: responsive summary layout, improved button readability/alignment, equal Yes/No widths in Third-Party mode, and prevention of accidental outside-click close for critical decision modals.</li>
+        <li>Updated backend Excel import runtime to read legacy <code>.xls</code> files (xlrd path) alongside existing workbook handling, and wired Import Tabs Third Party actions to this unified flow.</li>
+      </ul>
+
+      <h4 class="md-about-h4">Version 1.0.1.0, changes since the version 1.0.0.1</h4>
+      <ul>
+        <li>Split core frontend and backend monoliths into modular files (rendering, interactions, paste import, utilities, tab storage, API core/runtime) while preserving existing behavior contracts.</li>
+        <li>Added split-wiring safety checks with static and runtime guardrails to detect dependency-order issues and reduce startup regressions.</li>
+        <li>Introduced centralized configuration via <code>md_configuration.ini</code>/<code>md_configuration.py</code> with typed parsing, documented knobs, and consistent precedence handling.</li>
+        <li>Hardened launcher/runtime startup behavior, including reliable INI host/port parsing and safer source-mode bootstrap paths.</li>
+        <li>Implemented full Search Compounds feature set (dock pane, filter cards, initiate/split workflows, backend query endpoints, and catalog refresh/status services).</li>
+        <li>Optimized Search Compounds backend query execution (chunking, timeout-aware splitting, assay selector tuning, and safer set-based SQL paths).</li>
+        <li>Improved filter/assay catalog resilience with clearer frontend error signaling and controlled cache-refresh behavior.</li>
+        <li>Expanded Import Tabs workflows (display/copy/hide/unhide/delete), including owner-aware storage mapping, UI status, and guest-safe restrictions.</li>
+        <li>Added optimistic-revision conflict handling for tab saves so stale edits create safe conflict copies instead of overwriting newer data.</li>
+        <li>Extended autosave and snapshot models to track storage revisions and keep client/server tab state synchronized after imports and saves.</li>
+        <li>Strengthened Paste Compounds Data parsing and row application logic (header decisions, multi-mode column detection, dedupe/validation, continuation-tab handling, and RTUM progress/reporting).</li>
+        <li>Added frontend fetch coordination for well data, assay data, available assays, and inventory with shared in-flight deduplication and adaptive batching/retries.</li>
+        <li>Improved data-fetch reliability using tri-state status handling to avoid false empty values after partial failures or timeout conditions.</li>
+        <li>Optimized structure-identity and normalization flows, including fast paths that skip redundant normalization for rows already carrying database-backed Structure IDs.</li>
+        <li>Enhanced structure/substructure performance controls with safer sanitization paths and configurable parallel execution thresholds.</li>
+        <li>Enabled non-interactive assay refresh flows with authenticated session credential handoff and improved HTTP error mapping.</li>
+        <li>Updated path resolution across reorganized folders (<code>frontend_general</code>/<code>frontend_data</code>/<code>frontend_visuals</code>/<code>backend_data</code>/<code>assets</code>) with compatibility fallbacks.</li>
+        <li>Integrated PubChem lookup fallback into Paste Compounds Data with candidate-choice modal, metadata columns, and user/guest compatibility.</li>
+        <li>Restored original PubChem name-search gating behavior to fix regressions on common terms (for example, aspirin) while keeping integration wrappers.</li>
+        <li>Added deployment assets and runbooks (pinned <code>requirements.txt</code> and Linux IT integration guide with systemd/Nginx/load guidance).</li>
+      </ul>
+
+      <h4 class="md-about-h4">Version 1.0.0.1</h4>
+      <ul>
+        <li>This is the first version of the Molecular Designer shared with the internal Calibr-Skaggs audience on February 1, 2026 as a stand-alone app.</li>
+      </ul>
+    </div>
+  </details>
+</div>

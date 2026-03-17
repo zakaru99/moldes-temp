@@ -1,0 +1,518 @@
+/* MD_FILE_VERSION: 1.0.006 | CHANGED: 2026-02-22 21-33-31 */
+/* Copyright Information
+ * =====================
+ * Copyright (c) 2026, The Scripps Research Institute
+ * Developed by Dr. Gennadii Grabovyi
+ *
+ * Third-Party Notices and Licenses
+ * ================================
+ * This UI stylesheet relies on:
+ * 1) Ketcher (served from `ketcher/`): Apache License 2.0.
+ * See corresponding backend module docstrings for detailed attributions.
+ */
+
+/* Core shell, top bar, side dock, and side-pane frame styles. */
+  /* Side pane and dock (left tools panel) */
+	  :root{
+	    --sidepane-width: 580px;
+	    --sidedock-width: 52px;
+	    --topbar-h: var(--sidedock-width);
+    --dock-bg: #111827;
+    --dock-accent: #7aa2ff;
+    --settings-active-bg: #15803d; /* slightly darker for light mode */
+    /* Max height for md-sheet-picker popups (column/sheet pickers); the options list scrolls. */
+    --md-sheet-picker-max-h: 40vh;
+    /* Shared side pane spacing (applies to all current + future panes) */
+    --sidepane-content-pad-x: 12px;  /* symmetric content inset (cards/fieldsets) */
+    --sidepane-scrollbar-gap: 3px;   /* tiny gap between scrollbar and pane edge */
+    --sidepane-content-pad-right: max(0px, calc(var(--sidepane-content-pad-x) - var(--sidepane-scrollbar-gap)));
+    --sidepane-body-pad-top: 2px;
+    --sidepane-body-pad-right: var(--sidepane-scrollbar-gap);
+    --sidepane-body-pad-bottom: 10px;
+    --sidepane-body-pad-left: var(--sidepane-content-pad-x);
+    --sidepane-section-pad-top: 18px; /* room for legend-style titles at scroll top */
+    --sidepane-header-title-slot-width: 148px; /* dynamic slot used by header action panes */
+    --sidepane-resizer-hit: 8px;
+    /* Keep the resizer from overlapping the scrollbar: match inside overlap to the gap. */
+    --sidepane-resizer-inset: var(--sidepane-scrollbar-gap);
+    /* Shared "fieldset" styling used across side panes (Compounds/Filter/PD) + Settings */
+    --pane-fieldset-radius: 12px;
+    --pane-fieldset-pad-top: 17px;
+    --pane-fieldset-pad-x: 12px;
+    --pane-fieldset-pad-bottom: 8px;
+    /* Vertical spacing between dashed frames (cards/fieldsets) across all panes */
+    --pane-dashed-gap: 16px;
+    --pane-fieldset-legend-left: 12px;
+    --pane-fieldset-legend-pad-x: 8px;
+	    --pane-fieldset-legend-font-size: 15px;
+	    --pane-fieldset-legend-font-weight: 400;
+	    /* Filter value list: frozen header row color (Search + count) */
+	    --md-filter-values-hdr-bg: #EDF0F3;
+	    --md-filter-values-hdr-fg: #000000;
+	    /* Side pane dashed cards: shared vertical resizer mins (per-card targets) */
+	    --md-side-ketcher-min-h: 200px;
+	    --md-paste-area-min-h: 50px;
+	  }
+	  :root[data-theme="dark"]{
+	    --settings-active-bg: #16a34a;
+	    --md-filter-values-hdr-bg: #373A45;
+	    --md-filter-values-hdr-fg: #ffffff;
+	  }
+
+  /* Top application bar (full width; fixed) */
+  #topBar{
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--topbar-h);
+    background: var(--dock-bg);
+    color: #ffffff;
+	    z-index: 40; /* keep below modals (85+) */
+	    display: flex;
+	    align-items: center;
+	    border-bottom: 1px solid transparent;
+	    box-sizing: border-box;
+	  }
+  #topBarInner{
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    /* Align the logo over the side dock (no left padding), while keeping some right padding. */
+    padding: 0 16px 0 0;
+    box-sizing: border-box;
+  }
+  #topBar .topbar-brand{
+    display: inline-flex;
+    align-items: baseline;
+    gap: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #topBar .topbar-title{
+    font-weight: 600;
+    font-size: 22px;
+    letter-spacing: 0.1px;
+  }
+  #topBar .topbar-sep{
+    opacity: 0.75;
+  }
+  #topBar .topbar-credit{
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0.9;
+  }
+  #topBar .topbar-left{
+    flex: 0 1 auto;
+    min-width: 0;
+    display:flex;
+    align-items:center;
+  }
+  #topBar .topbar-logo{
+    width: var(--sidedock-width);
+    height: var(--topbar-h);
+    flex: 0 0 var(--sidedock-width);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    border-radius:10px;
+    text-decoration:none;
+    background: transparent;
+    transition: background-color .15s ease, transform .12s ease;
+  }
+  #topBar .topbar-logo:hover{
+    background:rgba(148, 163, 184, 0);
+    transform:translateY(-1px);
+  }
+  #topBar .topbar-logo:focus-visible{
+    outline:none;
+    box-shadow:0 0 0 3px rgba(96,165,250,0.35);
+  }
+  #topBar .topbar-logo img{
+    width:40px; /* match the side dock button width */
+    height:auto;
+    max-height:40px;
+    display:block;
+    user-select:none;
+    pointer-events:none;
+  }
+  #topBar .topbar-center{
+    flex: 1 1 auto;
+    min-width: 0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  /* Real-Time Update Messages (RTUMs) */
+  #rtumsArea{
+    height:32px;
+    width:100%;
+    max-width:720px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    user-select:none;
+    cursor: context-menu;
+  }
+  #rtumsArea:focus-visible{
+    outline:none;
+    box-shadow:0 0 0 3px rgba(96,165,250,0.35);
+    border-radius:10px;
+  }
+  #rtumsText{
+    min-width:0;
+    max-width:100%;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    opacity:0;
+    transition:opacity .35s ease;
+    color:#e5e7eb;
+    font-size:13px;
+    font-weight:600;
+    line-height:1.2;
+  }
+  #rtumsText.show{ opacity:1; }
+  #rtumsText.fade{ opacity:0; }
+  #topBar .topbar-right{
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    gap:10px;
+  }
+  #topBar .topbar-pill{
+    height:32px;
+    display:inline-flex;
+    align-items:center;
+    padding:0 12px;
+    border-radius:10px;
+    border:1px solid rgba(148,163,184,0.8);
+    background: rgba(0,0,0,0.10);
+    color:#e5e7eb;
+    user-select:none;
+    white-space:nowrap;
+    box-sizing:border-box;
+  }
+  #topBar .topbar-pill.ok{ border-color:#16a34a; }
+  #topBar .topbar-pill.bad{ border-color:#ef4444; }
+
+  /* Keep the app content below the fixed top bar */
+  body{
+    padding-top: var(--topbar-h);
+  }
+
+  #sideDock{
+    position:fixed;
+    top:var(--topbar-h);
+    bottom:0;
+    left:0;
+    width:var(--sidedock-width);
+    background:var(--dock-bg);
+    color:#e5e7eb;
+    z-index:35;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:1px 6px 10px;
+    box-sizing:border-box;
+    gap:8px;
+  }
+  #sideDock .dock-spacer{
+    flex:1 1 auto;
+    width:100%;
+  }
+  #sideDock .dock-divider{
+    width:40px;
+    height:1px;
+    background: rgba(148,163,184,0.45);
+    border-radius:999px;
+  }
+  #sideDock .dock-btn{
+    width:40px;
+    height:40px;
+    border-radius:10px;
+    border:1px solid rgba(148,163,184,0.8);
+    background:transparent;
+    color:#9ca3af;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    padding:0;
+    transition:background-color .15s ease, border-color .15s ease, color .15s ease, transform .12s ease;
+  }
+  #sideDock .dock-btn:hover{
+    background:rgba(148,163,184,0.18);
+    transform:translateY(-1px);
+  }
+  #sideDock .dock-btn.active{
+    background:var(--dock-accent);
+    border-color:var(--dock-accent);
+    color:#ffffff;
+  }
+  #sideDock .dock-icon{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    pointer-events:none;
+    font-size:30px;
+    line-height:1;
+  }
+
+  /* ===== Theme toggle (sun/moon) dock button ===== */
+  #sideDock .dock-btn.md-theme-toggle{
+    /* Colors from light_dark_toogle.html */
+    --sun: #FDB813;
+    --moon: #E0E7FF;
+  }
+  #sideDock .dock-btn.md-theme-toggle svg{
+    width:28px;
+    height:28px;
+  }
+  #sideDock .dock-btn.md-theme-toggle .sun{
+    fill: var(--sun);
+    transition: transform 0.6s ease, opacity 0.4s ease;
+    transform-origin: center;
+  }
+  #sideDock .dock-btn.md-theme-toggle .rays{
+    stroke: var(--sun);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    transition: opacity 0.4s ease, transform 0.6s ease;
+    transform-origin: center;
+  }
+  #sideDock .dock-btn.md-theme-toggle .moon{
+    fill: var(--moon);
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity 0.4s ease, transform 0.6s ease;
+    transform-origin: center;
+  }
+  :root[data-theme="dark"] #sideDock .dock-btn.md-theme-toggle .sun{
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  :root[data-theme="dark"] #sideDock .dock-btn.md-theme-toggle .rays{
+    opacity: 0;
+    transform: rotate(90deg);
+  }
+  :root[data-theme="dark"] #sideDock .dock-btn.md-theme-toggle .moon{
+    opacity: 1;
+    transform: scale(1);
+  }
+  #sideDock .dock-icon-pd{
+    font-size:18px;
+    font-weight:600;
+    letter-spacing:0.6px;
+  }
+  #sideDock .dock-icon-compounds{
+    transform: translateY(1px);
+  }
+  #sideDock .dock-icon svg{
+    width:28px;
+    height:28px;
+    display:block;
+  }
+  #sideDock #btnExport .dock-icon svg{
+    transform: scaleY(0.9);
+    transform-origin:center;
+  }
+  #sideDock .dock-icon-data svg{
+    width:40px;
+    height:40px;
+  }
+  :root[data-theme="dark"] #sideDock{
+    background:var(--dock-bg);
+    color:#e5e7eb;
+  }
+
+  #sidePane{
+    position:fixed;
+    top:var(--topbar-h);
+    bottom:0;
+    left:var(--sidedock-width);
+    width:var(--sidepane-width);
+    min-width:300px;
+    background:var(--panel);
+    border-right:1px solid var(--line-dark);
+    box-shadow:4px 0 12px rgba(0,0,0,0.25);
+    z-index:34;
+    transform:translateX(-100%);
+    transition:transform .22s ease-out;
+    display:flex;
+    flex-direction:column;
+  }
+  body.sidepane-open #sidePane{
+    transform:translateX(0);
+  }
+
+  /* Side pane resizer (drag right edge) */
+  #sidePaneResizer{
+    position:absolute;
+    top:0;
+    bottom:0;
+    right:calc(-1 * (var(--sidepane-resizer-hit) - var(--sidepane-resizer-inset))); /* keep the scrollbar usable */
+    width:var(--sidepane-resizer-hit);
+    cursor:ew-resize;
+    z-index:2;
+    background:transparent;
+    pointer-events:none; /* avoid hover/cursor when pane is closed */
+  }
+  body.sidepane-open #sidePaneResizer{ pointer-events:auto; }
+  #sidePaneResizer::after{
+    content:"";
+    position:absolute;
+    top:0;
+    bottom:0;
+    left:50%;
+    width:2px;
+    transform:translateX(-1px);
+    background:var(--line-dark);
+    opacity:0;
+    transition: opacity .15s ease;
+    pointer-events:none;
+  }
+  #sidePaneResizer:hover::after{
+    opacity:0.85;
+  }
+  body.sidepane-resizing{
+    cursor: ew-resize;
+    user-select: none;
+  }
+  body.sidepane-resizing #sidePaneResizer::after{
+    opacity:0.95;
+  }
+  #sidePaneHeader{
+    padding:10px 12px;
+    border-bottom:1px solid var(--line-dark);
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex-wrap:nowrap;
+  }
+  #sidePaneHeaderTitle{
+    font-weight:600;
+    font-size:15px;
+    flex:0 0 auto;
+    line-height:22px; /* keep header height stable without a close button */
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+	  #sidePaneHeaderControls{
+	    flex:1 1 auto;
+	    min-width:0;
+	    display:none; /* only shown for panes that need header controls (e.g., Data) */
+	    align-items:center;
+	  }
+		  /* About pane: 2-row header
+		     Row 1: title + search + match navigation
+		     Row 2: actions (3 equal buttons) */
+		  #sidePane[data-pane="about"] #sidePaneHeader{
+		    display:grid;
+		    grid-template-columns:auto 1fr;
+		    grid-template-rows:auto auto;
+		    column-gap:10px;
+		    row-gap:8px;
+		    align-items:center;
+		  }
+		  #sidePane[data-pane="about"] #sidePaneHeaderControls{
+		    display:contents;
+		  }
+		  #aboutHeaderRow1{ display:none; }
+		  #aboutSearch{ display:none; }
+		  #aboutHeaderActions{ display:none; }
+		  #sidePane[data-pane="about"] #propsSearch{ display:none; }
+		  #sidePane[data-pane="about"] #filterHeaderActions{ display:none; }
+		  #sidePane[data-pane="about"] #sidePaneHeaderTitle{ grid-column:1; grid-row:1; }
+		  #sidePane[data-pane="about"] #aboutHeaderRow1{ display:flex; grid-column:2; grid-row:1; }
+		  #sidePane[data-pane="about"] #aboutSearch{ display:block; }
+		  #sidePane[data-pane="about"] #aboutHeaderActions{
+		    display:grid;
+		    grid-column:1 / -1;
+		    grid-row:2;
+		    width:100%;
+		  }
+  /* Shared header-action groups (Filter/Search Compounds/Import Tabs and future panes). */
+  #sidePaneHeaderControls .md-pane-header-actions{
+    display:none;
+    width:100%;
+  }
+  #sidePane[data-header-actions="true"] #sidePaneHeader{
+    position:relative;
+    display:block;
+  }
+  #sidePane[data-header-actions="true"] #sidePaneHeaderTitle{
+    position:absolute;
+    top:10px;
+    left:12px;
+    width:var(--sidepane-header-title-slot-width, 148px);
+    line-height:36px;
+    pointer-events:none;
+  }
+  #sidePane[data-header-actions="true"] #sidePaneHeaderControls{
+    display:block;
+    margin-left:0;
+  }
+  #sidePane[data-header-actions="true"] #propsSearch,
+  #sidePane[data-header-actions="true"] #aboutHeaderRow1,
+  #sidePane[data-header-actions="true"] #aboutHeaderActions{
+    display:none;
+  }
+  #sidePane[data-header-actions="true"] #sidePaneHeaderControls .md-pane-header-actions.is-active{
+    display:flex;
+    align-items:stretch;
+    flex-wrap:wrap;
+    gap:10px;
+  }
+  #sidePane[data-header-actions="true"] #sidePaneHeaderControls .md-pane-header-actions.is-active::before{
+    content:"";
+    flex:0 0 var(--sidepane-header-title-slot-width, 148px);
+    height:36px;
+  }
+  /* Data pane: show search in header and align it with the dashed frame below. */
+  #sidePane[data-pane="data"] #sidePaneHeader{
+    /* Align the header's right edge to match the internal scrollbar gutter. */
+    padding-right: var(--sidepane-body-pad-right);
+    /* Keep header height unchanged while making the search taller. */
+    padding-top:8px;
+    padding-bottom:8px;
+    display:grid;
+    grid-template-columns:auto 1fr calc(var(--scrollbar-size, 16px) + var(--sidepane-content-pad-right));
+    gap:0; /* keep the search right edge aligned with the dashed frame */
+    align-items:center;
+  }
+  #sidePane[data-pane="data"] #sidePaneHeaderControls{
+    display:flex;
+    margin-left:8px; /* match default header spacing without shifting the right edge */
+  }
+  #sidePaneBody{
+    padding:var(--sidepane-body-pad-top) var(--sidepane-body-pad-right) var(--sidepane-body-pad-bottom) var(--sidepane-body-pad-left);
+    flex:1 1 auto;
+    min-height:0;
+    overflow:hidden;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .side-pane-section{
+    display:block;
+    flex:1 1 auto;
+    min-height:0;
+    overflow:auto;
+    /* Make room for legend-style titles so they don't clip at scroll top */
+    padding-top:var(--sidepane-section-pad-top);
+    /* Keep card/fieldset content symmetric while letting the scrollbar sit near the edge. */
+    padding-right:var(--sidepane-content-pad-right);
+    box-sizing:border-box;
+  }
+  /* Data pane owns its own internal scroll region */
+  .side-pane-section[data-pane="data"]{
+    overflow:hidden;
+    padding-top:var(--sidepane-section-pad-top);
+    padding-right:0; /* let the inner scroll region reach the pane edge (scrollbar alignment) */
+  }

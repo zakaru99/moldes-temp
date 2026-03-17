@@ -1,0 +1,289 @@
+/* MD_FILE_VERSION: 1.0.014 | CHANGED: 2026-02-22 21-33-31 */
+/* Copyright Information
+ * =====================
+ * Copyright (c) 2026, The Scripps Research Institute
+ * Developed by Dr. Gennadii Grabovyi
+ */
+
+/* ===== Import Tabs pane ===== */
+
+.md-importtabs-card .md-importtabs-body{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+
+.md-importtabs-card .md-importtabs-frame{
+  border:1px solid var(--line-dark);
+  border-radius:12px;
+  background:var(--panel);
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  min-height:260px;
+  height:560px; /* resized via shared dashed-card resizer */
+  box-sizing:border-box;
+}
+
+.md-importtabs-card .md-importtabs-hdr{
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:6px 12px;
+  background:var(--md-filter-values-hdr-bg);
+  color:var(--md-filter-values-hdr-fg);
+  border-bottom:0px solid #ffffff40;
+  box-sizing:border-box;
+}
+
+.md-importtabs-card .md-importtabs-search{
+  flex:4 1 0;
+  min-width:0;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:13px;
+  font-weight:600;
+  white-space:nowrap;
+}
+
+.md-importtabs-card .md-importtabs-search input{
+  flex:1 1 auto;
+  min-width:0;
+  height:30px;
+  padding:0 10px;
+  border-radius:8px;
+  border:1px solid rgba(15,23,42,0.25);
+  background:rgba(255,255,255,0.95);
+  color:#0f172a;
+  font:inherit;
+  font-weight:500;
+  outline:none;
+  box-sizing:border-box;
+}
+
+.md-importtabs-card .md-importtabs-search input:focus{
+  box-shadow:0 0 0 3px rgba(255,255,255,0.35);
+  border-color:rgba(255,255,255,0.65);
+}
+
+:root[data-theme="dark"] .md-importtabs-card .md-importtabs-search input{
+  background:#2A2C34;
+  color:var(--fg);
+  border-color:rgba(255,255,255,0.25);
+}
+
+:root[data-theme="dark"] .md-importtabs-card .md-importtabs-search input:focus{
+  box-shadow:0 0 0 3px #7aa2ff40;
+  border-color:#c7c7c78c;
+}
+
+.md-importtabs-card .md-importtabs-selected-count{
+  flex:1 0 0;
+  min-width:140px;
+  text-align:right;
+  font-size:13px;
+  font-weight:600;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+.md-importtabs-card .md-importtabs-scroller{
+  flex:1 1 auto;
+  position:relative;
+  overflow:auto;
+  min-height:0;
+  background:var(--panel);
+  scrollbar-gutter: auto;
+  /* Keep the inner table "card" border stable when scrolling (prevents sticky header pixel-jump). */
+  border:1px solid var(--line-dark);
+  box-sizing:border-box;
+}
+
+.md-importtabs-card .md-importtabs-table{
+  width:max-content;
+  min-width:100%;
+  border-collapse:separate;
+  border-spacing:0;
+  table-layout:auto;
+  background:transparent;
+  /* Override the global `table { ... border / border-radius ... }` rule so Import Tabs can be styled
+     independently without affecting other tables in the app. */
+  border:0;
+  border-radius:0px;
+}
+
+.md-importtabs-card .md-importtabs-table thead th{
+  position:sticky;
+  top:0;
+  z-index:2;
+  background:var(--md-filter-values-hdr-bg);
+  color:var(--md-filter-values-hdr-fg);
+  font-weight:600;
+  font-size:13px;
+  padding:10px 10px;
+  border-bottom:1px solid var(--line-dark);
+  border-right:1px solid rgba(15,23,42,0.08);
+  text-align:center;
+  white-space:nowrap;
+  cursor:pointer;
+  user-select:none;
+  box-sizing:border-box;
+}
+
+.md-importtabs-card .md-importtabs-table thead th.sort-asc::after,
+.md-importtabs-card .md-importtabs-table thead th.sort-desc::after{
+  content:'';
+  position:absolute;
+  right:5px;
+  top:50%;
+  transform: translateY(-50%);
+  display:block;
+  width:0;
+  height:0;
+  margin:0;
+  pointer-events:none;
+}
+
+.md-importtabs-card .md-importtabs-table thead th.sort-asc::after{
+  border-left:5px solid transparent;
+  border-right:5px solid transparent;
+  border-bottom:7px solid currentColor;
+}
+
+.md-importtabs-card .md-importtabs-table thead th.sort-desc::after{
+  border-left:5px solid transparent;
+  border-right:5px solid transparent;
+  border-top:7px solid currentColor;
+}
+
+:root[data-theme="dark"] .md-importtabs-card .md-importtabs-table thead th{
+  border-right:1px solid rgba(255,255,255,0.06);
+}
+
+.md-importtabs-card .md-importtabs-table thead th:last-child{
+  border-right:0;
+}
+
+.md-importtabs-card .md-importtabs-table tbody td{
+  padding:10px 10px;
+  border-bottom:1px solid rgba(15,23,42,0.08);
+  border-right:1px solid rgba(15,23,42,0.08);
+  font-size:13px;
+  line-height:1.2;
+  color:var(--fg);
+  background:transparent;
+  text-align:center;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  box-sizing:border-box;
+}
+
+:root[data-theme="dark"] .md-importtabs-card .md-importtabs-table tbody td{
+  border-bottom:1px solid rgba(255,255,255,0.06);
+  border-right:1px solid rgba(255,255,255,0.06);
+}
+
+.md-importtabs-card .md-importtabs-table tbody td:last-child{
+  border-right:0;
+}
+
+.md-importtabs-card .md-importtabs-table tbody tr:hover td{
+  background:#94a3b824;
+}
+
+.md-importtabs-card .md-importtabs-table tbody tr.md-selected td{
+  background:rgba(21,128,61,0.14);
+}
+
+:root[data-theme="dark"] .md-importtabs-card .md-importtabs-table tbody tr.md-selected td{
+  background:rgba(22,163,74,0.26);
+}
+
+.md-importtabs-card .md-importtabs-table tbody td.md-importtabs-ui-status{
+  font-weight:600;
+}
+
+.md-importtabs-card .md-importtabs-table tbody td.md-importtabs-ui-status.md-importtabs-ui-active{
+  color:var(--md-green);
+}
+
+.md-importtabs-card .md-importtabs-table tbody td.md-importtabs-ui-status.md-importtabs-ui-inactive{
+  color:rgba(15,23,42,0.55);
+}
+
+:root[data-theme="dark"] .md-importtabs-card .md-importtabs-table tbody td.md-importtabs-ui-status.md-importtabs-ui-inactive{
+  color:rgba(226,232,240,0.60);
+}
+
+/* Column sizing: prefer horizontal scroll over header word-wrap. */
+.md-importtabs-card .md-importtabs-table th:nth-child(1),
+.md-importtabs-card .md-importtabs-table td:nth-child(1){
+  width:44px;
+  min-width:44px;
+}
+.md-importtabs-card .md-importtabs-table th:nth-child(2),
+.md-importtabs-card .md-importtabs-table td:nth-child(2){
+  min-width:170px;
+}
+.md-importtabs-card .md-importtabs-table th:nth-child(3),
+.md-importtabs-card .md-importtabs-table td:nth-child(3){
+  min-width:110px;
+}
+.md-importtabs-card .md-importtabs-table th:nth-child(4),
+.md-importtabs-card .md-importtabs-table td:nth-child(4){
+  min-width:100px;
+}
+.md-importtabs-card .md-importtabs-table th:nth-child(5),
+.md-importtabs-card .md-importtabs-table td:nth-child(5){
+  min-width:110px;
+}
+.md-importtabs-card .md-importtabs-table th:nth-child(6),
+.md-importtabs-card .md-importtabs-table td:nth-child(6){
+  min-width:150px;
+}
+.md-importtabs-card .md-importtabs-table th:nth-child(7),
+.md-importtabs-card .md-importtabs-table td:nth-child(7){
+  min-width:110px;
+}
+.md-importtabs-card .md-importtabs-table th:nth-child(8),
+.md-importtabs-card .md-importtabs-table td:nth-child(8){
+  min-width:150px;
+}
+.md-importtabs-card .md-importtabs-table th:nth-child(9),
+.md-importtabs-card .md-importtabs-table td:nth-child(9){
+  min-width:120px;
+}
+
+.md-importtabs-card .md-importtabs-empty{
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:12px;
+  text-align:center;
+  font-size:28px;
+  line-height:1.08;
+  font-weight:400;
+  color:rgba(15,23,42,0.22);
+  pointer-events:none;
+}
+
+:root[data-theme="dark"] .md-importtabs-card .md-importtabs-empty{
+  color:rgba(226,232,240,0.22);
+}
+
+/* Display button: green "primary" action (matches Filter button behavior but uses --md-green). */
+.md-importtabs-actions button.md-importtabs-display{
+  background:var(--md-green);
+  border-color:transparent;
+  color:#ffffff;
+}
+
+.md-importtabs-actions button.md-importtabs-display:hover{
+  background:var(--md-green);
+}

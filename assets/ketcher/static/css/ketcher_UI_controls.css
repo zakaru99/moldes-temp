@@ -1,0 +1,160 @@
+/*
+ketcher_UI_controls.css
+======================
+
+Universal (mode-agnostic) UI knobs for Ketcher.
+
+This file is meant to be loaded AFTER the bundled Ketcher CSS (main/popup/duo)
+and AFTER `dark-theme.css`, so these overrides apply in both light and dark mode.
+*/
+
+:root{
+  /*
+   * Top toolbar left spacer (the empty strip before the first icon).
+   * Set to 0px to remove the gap, or to e.g. 36px to restore the original layout.
+   */
+  --ketcher-ui-topbar-left-spacer: 10px;
+}
+
+/* Top toolbar layout: remove the leading empty area and keep left/right groups aligned. */
+[data-testid="top-toolbar"]{
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: var(--ketcher-ui-topbar-left-spacer) !important;
+}
+
+[data-testid="top-toolbar"] > :first-child{
+  margin-left: 0 !important;
+}
+
+/* Hide the Molecules/Macromolecules mode switch (all UI modes). */
+[data-testid="polymer-toggler"]{
+  display: none !important;
+}
+
+/* Hide the wrapper element too (removes any leftover spacing). */
+@supports selector(:has(*)){
+  :where(*):has(> [data-testid="polymer-toggler"]){
+    display: none !important;
+  }
+}
+
+/* Hide the "Add Image" action button (all UI modes). */
+[data-testid="images"]{
+  display: none !important;
+}
+
+/* Hide the wrapper element too (removes any leftover spacing). */
+@supports selector(:has(*)){
+  :where(*):has(> [data-testid="images"]:only-child){
+    display: none !important;
+  }
+}
+
+/* Hide the "Add text" action button (all UI modes). */
+[data-testid="text"]{
+  display: none !important;
+}
+
+/* Hide the wrapper element too (removes any leftover spacing). */
+@supports selector(:has(*)){
+  :where(*):has(> [data-testid="text"]:only-child){
+    display: none !important;
+  }
+}
+
+/* Hide the "Shapes" multi-tool (all UI modes). */
+[data-testid="shapes-drop-down-button"]{
+  display: none !important;
+}
+
+/* Hide reaction tools (all UI modes). */
+[data-testid="reaction-plus"]{
+  display: none !important;
+}
+[data-testid="arrows-drop-down-button"]{
+  display: none !important;
+}
+[data-testid="reaction-mapping-tools-drop-down-button"]{
+  display: none !important;
+}
+
+/* Hide the "Create a monomer" action button (all UI modes). */
+[data-testid="create-monomer"]{
+  display: none !important;
+}
+
+/* Hide the wrapper element too (removes any leftover spacing). */
+@supports selector(:has(*)){
+  :where(*):has(> [data-testid="create-monomer"]:only-child){
+    display: none !important;
+  }
+}
+
+/* Hide left-toolbar groups that contain ONLY controls we hide (prevents blank spacing). */
+@supports selector(:has(*)){
+  :where(.LeftToolbar-module_group__0s41t.LeftToolbar-module_groupItem__OqQu0):has(> :is(
+    [data-testid="shapes-drop-down-button"],
+    [data-testid="text"],
+    [data-testid="images"],
+    [data-testid="reaction-plus"],
+    [data-testid="arrows-drop-down-button"],
+    [data-testid="reaction-mapping-tools-drop-down-button"],
+    [data-testid="create-monomer"]
+  )):not(:has(> *:not(:is(
+    [data-testid="shapes-drop-down-button"],
+    [data-testid="text"],
+    [data-testid="images"],
+    [data-testid="reaction-plus"],
+    [data-testid="arrows-drop-down-button"],
+    [data-testid="reaction-mapping-tools-drop-down-button"],
+    [data-testid="create-monomer"]
+  )))){
+    display: none !important;
+  }
+}
+
+/* Canvas atom labels: enforce font family and size. */
+svg[data-testid="canvas"] text{
+  font-family: Arial, sans-serif !important;
+  font-size: 20px !important;
+}
+
+/* Canvas bonds: enforce stroke width. */
+svg[data-testid="canvas"] path[stroke]{
+  stroke-width: 2.5px !important;
+}
+
+/* ===== Molecular Designer: per-tab monochrome mode (canvas + atom palette) ===== */
+html.md-mono{
+  --ketcher-mono-ink: #111827;
+  --ketcher-mono-btn-bg: rgba(15, 23, 42, 0.06);
+  --ketcher-mono-btn-border: rgba(15, 23, 42, 0.20);
+}
+html.dark-mode.md-mono{
+  --ketcher-mono-ink: var(--dm-bond);
+  --ketcher-mono-btn-bg: rgba(255, 255, 255, 0.08);
+  --ketcher-mono-btn-border: rgba(255, 255, 255, 0.24);
+}
+
+/* Canvas: force true monochrome depictions (bonds + labels + wedges). */
+html.md-mono svg[data-testid="canvas"] :is(path, line, polyline, polygon, circle, ellipse)[stroke]{
+  stroke: var(--ketcher-mono-ink) !important;
+}
+html.md-mono svg[data-testid="canvas"] text{
+  fill: var(--ketcher-mono-ink) !important;
+}
+html.md-mono svg[data-testid="canvas"] :is(path, polygon, rect, circle, ellipse)[fill]:not([fill="none"]){
+  fill: var(--ketcher-mono-ink) !important;
+}
+
+/* Atom palette buttons only (keep other toolbar icons unchanged). */
+html.md-mono [class*="RightToolbar-module_atomsList__"] button[value][data-testid$="-button"]{
+  background: var(--ketcher-mono-btn-bg) !important;
+  border: 1px solid var(--ketcher-mono-btn-border) !important;
+  color: var(--ketcher-mono-ink) !important;
+}
+html.md-mono [class*="RightToolbar-module_atomsList__"] button[value][data-testid$="-button"]:hover{
+  filter: brightness(1.05);
+}

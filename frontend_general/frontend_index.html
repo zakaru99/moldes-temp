@@ -1,0 +1,1369 @@
+<!-- MD_FILE_VERSION: 1.0.033 | CHANGED: 2026-02-25 12-40-31 -->
+<!-- Copyright Information
+=====================
+Copyright (c) 2026, The Scripps Research Institute
+Developed by Dr. Gennadii Grabovyi
+
+Third-Party Notices and Licenses
+================================
+This UI stack relies on:
+1) Ketcher (served from `ketcher/`): Apache License 2.0.
+2) RDKit (backend depiction and chemistry): BSD 3-Clause License.
+See corresponding backend module docstrings for detailed attributions.
+-->
+
+<!--
+frontend_index.html
+===================
+
+
+Purpose and Scope
+=================
+HTML entry point for the Molecular Designer single-page web UI. This file is
+served by the local HTTP API in `moldes_api_server.py` and loads the split
+frontend assets (`frontend_*.css` and `frontend_*.js`) that implement an
+Excel-like table workflow for peptide and general small-molecule design.
+
+The frontend is intentionally framework-free: scripts are plain browser
+JavaScript files loaded via `<script defer>` in a fixed order and communicate
+via shared globals. Asset URLs are absolute (for example `/frontend_theme.css`)
+and the API base is computed as `API = window.location.origin`, so this page is
+meant to be opened through the server rather than directly from disk.
+
+
+Current Capabilities
+====================
+1) Worksheet tabs (multi-tab)
+   - Independent grids with per-tab state snapshots (rows, custom columns,
+     column widths, frozen columns, selection, sort, and residue display mode).
+
+2) Molecule input
+   - Draw using Ketcher in the left side pane and add SMILES to the table.
+   - Paste tab-separated rows (Excel TSV). First column is SMILES; additional
+     columns become custom metadata columns (optional header row naming).
+
+3) Peptide annotation (Break Down)
+   - Send all non-empty SMILES to `POST /annotate` and populate each row with
+     residue and staple annotation, terminal caps, and optional depictions.
+
+4) Residue viewing modes
+   - 1-letter, 3-letter, mixed, SMILES, or structure SVG thumbnails.
+
+5) Editing (staged, non-destructive)
+   - Edit Residue: open Ketcher with the residue fragment; stage per-position
+     edits; assemble a new peptide via `POST /assembly/replace_sidechain` and
+     insert a new "virtual" row beneath the parent.
+   - Edit Molecule: open Ketcher for the full molecule; convert SMILES to a
+     Ketcher-ready Molfile via `POST /molecule/molfile` when needed.
+
+6) Commercial analogs search and library
+   - Ranked residue analog search via `POST /analogs/search`.
+   - Full amino-acid analog library via `POST /analogs/library`.
+   - Numeric range filters, sorting, and optional substructure search (Ketcher).
+   - Selecting an analog stages the residue and refreshes code/SVG via
+     `POST /classify/residue_code` and `POST /render/residue_svg`.
+
+7) Background structure identity (smiles.cgi)
+   - For rows without Structure IDs, call `POST /acas/match` asynchronously
+     (concurrency-limited); fill Structure ID(s) when matches exist or assign an
+     internal Virtual ID otherwise.
+
+8) Computed molecule properties columns
+   - Add property columns (MW, TPSA, logP, etc.) and fill them via batched
+     `POST /calc/molecule_props` calls.
+
+9) Grid interactions
+   - Excel-like cell range selection and TSV copy.
+   - Sorting, frozen columns, frozen rows, comparison reference row.
+   - Row operations: freeze/unfreeze, delete.
+   - Context menus for row and column actions.
+
+10) Visualization helpers
+   - On-demand residue and molecule SVG rendering (server-side RDKit).
+   - Zoom modal with pan/zoom for large depictions.
+   - SVG normalization for dark theme and consistent stroke sizing.
+   - Optional external vendor links for analog reagent codes.
+
+11) Import/Export reports (JSON snapshot)
+   - Export current tab to a JSON snapshot (`__type: moldes_export`).
+   - Import JSON as a new tab; re-run `POST /annotate` to rebuild depictions.
+
+12) Session sign-in (server-side auth)
+   - Prompt for username + password when the server requires authentication.
+   - Auth is enforced by the server via an HttpOnly session cookie; the frontend never stores passwords.
+   - Include user name in exported filename stamps when available.
+
+
+Frontend Assets
+===============
+CSS:
+- `frontend_theme.css`     : theme variables and global colors.
+- `frontend_layout.css`    : side dock/pane, header, tabs, page layout.
+- `frontend_main_grid.css` : table grid styling, frozen rows/columns, selection.
+- `frontend_modals.css`    : modals and popovers (analogs, range, etc.).
+
+JavaScript (defer; load order matters):
+1) Core globals: `frontend_config.js`, `frontend_identity.js`, `frontend_theme.js`.
+2) Layout shell: `frontend_layout*.js`.
+3) Shared UI/util layer: `frontend_utils*.js`.
+4) Ketcher bridge: `frontend_ketcher.js`.
+5) Tab state + health + IDs + snapshots: `frontend_state_tabs*.js`, `frontend_tabs_autosave.js`.
+6) Data providers: `frontend_props*.js`, `frontend_inventory.js`, `frontend_cas_scifinder.js`, `frontend_acas.js`.
+7) Main grid render + interactions: `frontend_main_grid_render*.js`, `frontend_main_grid_interactions*.js`.
+8) Analogs + SVG helpers: `frontend_analogs*.js`, `frontend_svg.js`.
+9) Paste/import workflows: `frontend_paste_import*.js`, `frontend_import_tabs.js`, `frontend_about.js`.
+10) Editor + bootstrap: `frontend_editor*.js`, `frontend_app_init.js`.
+
+
+  DOM Structure (high level)
+  ==========================
+  Main regions:
+  - Side dock: `#sideDock` (Compounds/Data/Filter/Peptide Designer Functions/Settings buttons).
+  - Side pane: `#sidePane` (tools; includes Ketcher iframe `#ketcherSideFrame`).
+  - Top bar status: `#apiStatus`, `#btnUserBadge`.
+  - Header toolbar: (removed; actions live in the side dock).
+  - Tabs: `#tabStrip`.
+  - Grid: `#mainGrid` containing `#tbl` (`#theadRow` and `#tbody`).
+
+Modals/popovers/menus:
+- Residue editor: `#editorModal` with Ketcher iframe `#ketcherFrame` and fallback SMILES input.
+- Analogs: `#analogsModal` with `#analogsTbl` and header menu `#analogsHdrMenu`.
+- Add molecules data: Data side pane (`#propsSearch`, `#propsSearchNotice`, `#propsTbody`).
+- Error details: `#errorModal`.
+- Zoom: `#molZoomModal`.
+- Range slider: `#rangePopover`.
+- Residue filter: `#resFilterPopover`.
+- Identity prompt: `#userModal`.
+- Context menus: `#ctxMenu`, `#colHdrMenu`, `#rowMenu`.
+
+
+Backend API Contract (paths used by `frontend_*.js`)
+====================================================
+Base URL:
+- `API = window.location.origin` (same origin as the server serving this page).
+
+Auth (required for most endpoints)
+=================================
+- GET  `/auth/status`
+  Used by: `frontend_identity.js`
+  Purpose: determine whether a valid session exists and whether auth is configured.
+
+- POST `/auth/login`
+  Used by: `frontend_identity.js`
+  Body: `{ "username": "...", "password": "..." }`
+  Response: `{ ok, user, idle_timeout_s }` + sets an HttpOnly session cookie.
+
+- POST `/auth/logout`
+  Used by: (optional)
+  Purpose: clear the session cookie and server-side session.
+
+Note:
+- All other POST endpoints require an authenticated session.
+
+Health
+=====
+- GET `/health`
+  Used by: `frontend_state_tabs.js`
+  Purpose: detect server availability; enable Break Down; update status chip.
+
+Peptide annotation
+==================
+- POST `/annotate`
+  Used by: `frontend_editor.js` (Break Down), `frontend_utils.js` (import re-annotate)
+  Backend: `moldes_api_server.py` calling `peptides_smiles_breakdown.py`
+           (`annotate_peptide`, `detect_terminal_caps`).
+
+Residue side-chain replacement and re-annotation
+================================================
+- POST `/assembly/replace_sidechain`
+  Used by: `frontend_editor.js` (assemble staged residue edits)
+  Backend: `moldes_api_server.py` calling `peptides_smiles_assembly.py`
+           (`surgical_replace_sidechain`) then `peptides_smiles_breakdown.py`.
+
+Analogs
+=======
+- POST `/analogs/search`
+- POST `/analogs/library`
+  Used by: `frontend_analogs.js`
+  Backend: `moldes_api_server.py` calling `peptides_aa_analogs_search.py`
+           (reads `peptides_aa_database.csv`).
+
+Residue classification (codes)
+==============================
+- POST `/classify/residue_code`
+  Used by: `frontend_editor.js`, `frontend_svg.js` (staged analog selection)
+  Backend: `moldes_api_server.py` (reference-driven; uses `peptides_aa_references.csv`).
+
+Depiction
+=========
+- POST `/render/residue_svg`
+- POST `/render/molecule_svg`
+  Used by: `frontend_main_grid_render.js`, `frontend_main_grid_interactions.js`,
+           `frontend_editor.js`, `frontend_svg.js`
+  Backend: `moldes_api_server.py` (RDKit depiction).
+  Response: raw `image/svg+xml` text (frontend inlines it; theming via CSS vars).
+
+Molfile export for Ketcher
+==========================
+- POST `/molecule/molfile`
+  Used by: `frontend_editor.js`
+  Backend: `moldes_api_server.py` using `molecule_coordinates.py`.
+
+Validation
+==========
+- POST `/validate/smiles_batch`
+  Used by: `frontend_editor.js`
+  Purpose: validate and canonicalize batches of SMILES for UI workflows.
+
+Normalization and hashing
+=========================
+- POST `/structure/normalize`
+- POST `/structure/hash`
+  Used by: `frontend_editor.js`, `frontend_paste_import.js`, `frontend_svg.js`
+  Backend: `moldes_api_server.py` using `structure_identity.py` + `structure_analysis.py`.
+
+Properties
+==========
+- POST `/calc/molecule_props`
+  Used by: `frontend_props.js`
+  Backend: `moldes_api_server.py` using `properties_calculator.py`.
+
+Structure ID lookup (smiles.cgi)
+================================
+- POST `/acas/match`
+  Used by: `frontend_acas.js` (background)
+  Backend: `moldes_api_server.py` proxies to `acas_server.py` (sidecar), which calls
+           `calibr-informatics.scripps.edu/cgi-bin/smiles.cgi` using the server-side authenticated session
+           (username/password are not stored in the browser).
+
+
+Local Run Instructions
+======================
+1) Install Python and RDKit (conda-forge recommended).
+2) Start the server from this folder:
+   `python moldes_api_server.py`  (default port 8765)
+   or:
+   `python moldes_api_server.py --host 127.0.0.1 --port 0`  (pick a free port)
+3) Open the UI in a browser:
+   `http://127.0.0.1:<port>/`
+
+Notes:
+- The server also serves Ketcher at `/ketcher/` and static frontend assets at
+  `/frontend_*.js` and `/frontend_*.css`.
+- Analogs preloading is optional and controlled by the server (see `moldes_api_server.py` for environment knobs).
+
+
+Future Extensions (update this header when adding features)
+===========================================================
+Add new items here when functionality expands:
+- New side pane tools (Data and Filter sections).
+- New export formats or database-backed identifiers.
+- Additional API endpoints and their frontend callers.
+- New visualization modes or depiction style knobs.
+
+
+-->
+
+
+
+<!doctype html>
+<html lang="en">
+<head>
+
+<meta charset="utf-8" />
+<title>Molecular Designer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<link rel="stylesheet" href="/frontend_theme.css" />
+<link rel="stylesheet" href="/frontend_layout.css" />
+<link rel="stylesheet" href="/frontend_layout_core.css" />
+<link rel="stylesheet" href="/frontend_layout_panes.css" />
+<link rel="stylesheet" href="/frontend_layout_about_settings.css" />
+<link rel="stylesheet" href="/frontend_layout_ketcher_shell.css" />
+<link rel="stylesheet" href="/frontend_main_grid.css" />
+<link rel="stylesheet" href="/frontend_cas_scifinder.css" />
+<link rel="stylesheet" href="/frontend_modals.css" />
+<link rel="stylesheet" href="/frontend_import_tabs.css" />
+<link rel="stylesheet" href="/frontend_search_compounds.css" />
+
+<!-- Strict script order: dependencies rely on this exact sequence. -->
+<!-- 1) Core globals -->
+<script defer src="/frontend_config.js"></script>
+<script defer src="/frontend_identity.js"></script>
+<script defer src="/frontend_theme.js"></script>
+
+<!-- 2) Layout -->
+<script defer src="/frontend_layout.js"></script>
+<script defer src="/frontend_layout_sidepane.js"></script>
+<script defer src="/frontend_layout_shell.js"></script>
+<script defer src="/frontend_layout_modes_identity.js"></script>
+<script defer src="/frontend_layout_rtums.js"></script>
+
+<!-- 3) Shared UI/utils -->
+<script defer src="/frontend_utils.js"></script>
+<script defer src="/frontend_utils_ui_misc.js"></script>
+<script defer src="/frontend_utils_export.js"></script>
+<script defer src="/frontend_utils_import.js"></script>
+<script defer src="/frontend_utils_import_livedesign.js"></script>
+<script defer src="/frontend_ketcher.js"></script>
+
+<!-- 4) Tabs/state core -->
+<script defer src="/frontend_state_tabs.js"></script>
+<script defer src="/frontend_state_tabs_id_alloc.js"></script>
+<script defer src="/frontend_state_tabs_health_lock.js"></script>
+<script defer src="/frontend_state_tabs_identity.js"></script>
+<script defer src="/frontend_state_tabs_snapshot.js"></script>
+<script defer src="/frontend_tabs_autosave.js"></script>
+
+<!-- 5) Data providers -->
+<script defer src="/frontend_props.js"></script>
+<script defer src="/frontend_props_catalog.js"></script>
+<script defer src="/frontend_props_propcalc.js"></script>
+<script defer src="/frontend_fetch_coordinator.js"></script>
+<script defer src="/frontend_props_well_data.js"></script>
+<script defer src="/frontend_props_assay_data.js"></script>
+<script defer src="/frontend_props_available_assays.js"></script>
+<script defer src="/frontend_inventory.js"></script>
+<script defer src="/frontend_cas_scifinder.js"></script>
+<script defer src="/frontend_acas.js"></script>
+<script defer src="/frontend_import_tabs.js"></script>
+<script defer src="/frontend_about.js"></script>
+
+<!-- 6) Main grid -->
+<script defer src="/frontend_main_grid_render.js"></script>
+<script defer src="/frontend_main_grid_render_tabs_columns.js"></script>
+<script defer src="/frontend_main_grid_render_sizing_drag.js"></script>
+<script defer src="/frontend_main_grid_render_cells.js"></script>
+<script defer src="/frontend_main_grid_render_virtual.js"></script>
+<script defer src="/frontend_main_grid_interactions.js"></script>
+<script defer src="/frontend_main_grid_interactions_selection.js"></script>
+<script defer src="/frontend_main_grid_interactions_menus.js"></script>
+<script defer src="/frontend_main_grid_interactions_filters.js"></script>
+<script defer src="/frontend_search_compounds.js"></script>
+
+<!-- 7) Analogs + SVG -->
+<script defer src="/frontend_analogs.js"></script>
+<script defer src="/frontend_analogs_modal.js"></script>
+<script defer src="/frontend_analogs_fetch.js"></script>
+<script defer src="/frontend_analogs_filters.js"></script>
+<script defer src="/frontend_analogs_layout.js"></script>
+<script defer src="/frontend_svg.js"></script>
+
+<!-- 8) Paste/import -->
+<script defer src="/frontend_paste_import_common.js"></script>
+<script defer src="/frontend_paste_import_detection.js"></script>
+<script defer src="/frontend_paste_import_rows.js"></script>
+<script defer src="/frontend_paste_import.js"></script>
+
+<!-- 9) Editor + bootstrap -->
+<script defer src="/frontend_editor.js"></script>
+<script defer src="/frontend_editor_compare_breakdown.js"></script>
+<script defer src="/frontend_editor_session.js"></script>
+<script defer src="/frontend_editor_structure_tools.js"></script>
+<script defer src="/frontend_app_init.js"></script>
+
+</head>
+<body>
+
+
+<div id="topBar" aria-label="Molecular Designer top bar">
+  <div id="topBarInner">
+    <div class="topbar-left">
+      <a class="topbar-logo" href="https://www.scripps.edu" target="_blank" rel="noopener noreferrer"
+         title="The Scripps Research Institute" aria-label="The Scripps Research Institute (opens in new tab)">
+        <img src="/scripps_logo.png" alt="The Scripps Research Institute logo" draggable="false">
+      </a>
+      <div class="topbar-brand">
+        <span class="topbar-title">Molecular Designer</span>
+        <span class="topbar-credit">by Scripps Research</span>
+      </div>
+    </div>
+    <!-- Real-Time Update Messages (RTUMs): transient status display + right-click log -->
+    <div class="topbar-center" id="rtumsArea" role="status" aria-label="Real-Time Update Messages" tabindex="0">
+      <span id="rtumsText" aria-live="polite"></span>
+    </div>
+    <div class="topbar-right">
+      <span id="apiStatus" class="topbar-pill bad" role="status" aria-label="Server status">Offline</span>
+      <span id="btnUserBadge" class="topbar-pill" title="Active user" role="button" tabindex="0">User: (none)</span>
+    </div>
+  </div>
+</div>
+
+<!-- User menu (Logout / Switch user) -->
+<div id="userMenu" style="display:none; position:fixed; z-index:130; min-width:200px; background:var(--panel); border:1px solid var(--line-dark); border-radius:10px; box-shadow:0 10px 24px rgba(0,0,0,.18); padding:8px;">
+  <div class="muted" style="font-weight:700; padding:4px 6px;">Account</div>
+  <div style="display:flex; flex-direction:column; gap:6px; padding:4px 2px 2px;">
+    <button id="btnUserMenuSwitch" class="muted" type="button" style="text-align:left; width:100%;">Switch user</button>
+    <button id="btnUserMenuLogout" class="muted" type="button" style="text-align:left; width:100%;">Logout</button>
+  </div>
+</div>
+
+<div id="sideDock" aria-label="Molecular Designer tools">
+  <button id="btnImport" class="dock-btn" type="button" data-pane="importtabs" title="Import Tabs" aria-label="Import Tabs">
+    <span class="dock-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"
+           fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round" focusable="false">
+        <path d="M12 3v9"/>
+        <path d="M8 10l4 4 4-4"/>
+        <path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>
+      </svg>
+    </span>
+  </button>
+  <button id="btnExport" class="dock-btn" type="button" data-pane="export" title="Data Export" aria-label="Data Export">
+    <span class="dock-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"
+           fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round" focusable="false">
+        <path d="M5 3h14l2 2v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/>
+        <path d="M7 3v6h10V3"/>
+        <path d="M9 21v-7h6v7"/>
+      </svg>
+    </span>
+  </button>
+  <div class="dock-divider" aria-hidden="true"></div>
+  <button class="dock-btn active" type="button" data-pane="compounds" title="Compounds" aria-label="Compounds">
+    <span class="dock-icon dock-icon-compounds" aria-hidden="true">⌬</span>
+  </button>
+  <button id="btnSearchCompoundsDock" class="dock-btn" type="button" data-pane="searchcompounds" title="Search Compounds" aria-label="Search Compounds">
+    <span class="dock-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"
+           fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round" focusable="false">
+        <circle cx="11" cy="11" r="6.5"></circle>
+        <path d="M16.2 16.2L21 21"></path>
+      </svg>
+    </span>
+  </button>
+  <button class="dock-btn" type="button" data-pane="data" title="Data" aria-label="Data">
+    <span class="dock-icon dock-icon-data" aria-hidden="true">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"
+           fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round" focusable="false">
+        <!-- Data grid / table (3x3 uniform cells) -->
+        <rect x="6" y="6" width="12" height="12" rx="2"/>
+        <path d="M6 10h12"/>
+        <path d="M6 14h12"/>
+        <path d="M10 6v12"/>
+        <path d="M14 6v12"/>
+      </svg>
+    </span>
+  </button>
+  <button class="dock-btn" type="button" data-pane="filter" title="Filter" aria-label="Filter">
+    <span class="dock-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"
+           fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round" focusable="false">
+        <!-- Funnel / filter, slightly expanded -->
+        <path d="M5 5h14l-5.2 8v5.5l-3.6 3.5v-9z"/>
+      </svg>
+    </span>
+  </button>
+  <div class="dock-divider" aria-hidden="true"></div>
+  <button class="dock-btn" type="button" data-pane="pd" title="Peptide Designer Functions" aria-label="Peptide Designer Functions">
+    <span class="dock-icon dock-icon-pd" aria-hidden="true">PD</span>
+  </button>
+  <div class="dock-spacer" aria-hidden="true"></div>
+  <!-- Theme toggle (sun/moon) -->
+	  <button id="btnThemeToggle" class="dock-btn md-theme-toggle" type="button" title="Toggle theme" aria-label="Toggle theme">
+	    <span class="dock-icon" aria-hidden="true">
+      <svg viewBox="0 0 64 64" focusable="false" aria-hidden="true">
+        <!-- Sun -->
+        <circle class="sun" cx="32" cy="32" r="10" />
+        <!-- Rays -->
+        <g class="rays">
+          <line x1="32" y1="4"  x2="32" y2="14" />
+          <line x1="32" y1="50" x2="32" y2="60" />
+          <line x1="4"  y1="32" x2="14" y2="32" />
+          <line x1="50" y1="32" x2="60" y2="32" />
+          <line x1="10" y1="10" x2="18" y2="18" />
+          <line x1="46" y1="46" x2="54" y2="54" />
+          <line x1="46" y1="18" x2="54" y2="10" />
+          <line x1="10" y1="54" x2="18" y2="46" />
+        </g>
+        <!-- Moon (crescent using mask) -->
+        <defs>
+          <mask id="md-moon-mask">
+            <rect width="100%" height="100%" fill="white"/>
+            <circle cx="38" cy="26" r="10" fill="black"/>
+          </mask>
+        </defs>
+        <circle class="moon" cx="32" cy="32" r="12" mask="url(#md-moon-mask)" />
+      </svg>
+	    </span>
+	  </button>
+	  <button class="dock-btn" type="button" data-pane="about" title="About" aria-label="About">
+	    <span class="dock-icon dock-icon-about" aria-hidden="true">
+	      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"
+	           fill="none" stroke="currentColor" stroke-width="1.7"
+	           stroke-linecap="round" stroke-linejoin="round" focusable="false">
+	        <circle cx="12" cy="12" r="9"></circle>
+	        <line x1="12" y1="10.5" x2="12" y2="16.2"></line>
+	        <circle cx="12" cy="7.5" r="1.05" fill="currentColor" stroke="none"></circle>
+	      </svg>
+	    </span>
+	  </button>
+	  <button class="dock-btn" type="button" data-pane="settings" title="Settings" aria-label="Settings">
+	    <span class="dock-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"
+           fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round" focusable="false">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 8.92 4.6 1.65 1.65 0 0 0 10.43 3.09V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c0 .67.39 1.27 1 1.51.2.08.42.12.65.12H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </span>
+  </button>
+</div>
+
+<!-- ======= Residue Editor Modal ======= -->
+<div id="editorModal" style="
+  position:fixed; inset:0; background:rgba(0,0,0,0.45);
+  display:none; align-items:center; justify-content:center; z-index:70;">
+  <div style="background:var(--panel); border-radius:12px; width:920px; max-width:96vw; padding:12px; box-shadow:0 10px 30px rgba(0,0,0,0.25)">
+  <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px">
+      <div>
+        <div style="font-weight:700" id="editorTitle">Edit Residue</div>
+      <div class="muted" id="editorSubtitle">Residue ...</div>
+      </div>
+      <div>
+        <button id="btnCancelEdit" class="muted">Cancel</button>
+        <button id="btnApplyEdit" class="primary">Done</button>
+      </div>
+    </div>
+
+	<div style="border:1px solid var(--line-dark); border-radius:10px; overflow:hidden; height:540px">
+    
+  <iframe id="ketcherFrame"
+          src=""
+          style="width:100%; height:100%; border:0">
+  </iframe>
+
+  </div>
+
+	<div id="editorWarn" class="muted" style="display:none; margin-top:6px">
+	  Sketcher failed to load; using the SMILES box below.
+	</div>
+
+    <!-- Fallback manual SMILES input (if sketcher blocked) -->
+    <div style="margin-top:8px">
+      <label>Edited residue (SMILES fallback):
+        <input id="fallbackSmiles" class="mono" style="width:100%" placeholder="Type SMILES here if sketcher is unavailable">
+      </label>
+    </div>
+  </div>
+</div>
+
+<!-- ======= Analogs Search Modal ======= -->
+<div id="analogsModal" style="
+  position:fixed; inset:0; background:rgba(0,0,0,0.45);
+  display:none; align-items:center; justify-content:center; z-index:50;">
+  <div style="background:var(--panel); border-radius:12px; width:1600px; max-width:98vw; padding:12px; box-shadow:0 10px 30px rgba(0,0,0,0.25)">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px">
+      <div>
+        <div style="font-weight:700">Commercial Analogs</div>
+        <div class="muted" id="analogsSubtitle">Residue ...</div>
+      </div>
+      <div style="flex:1; text-align:center">
+        <span id="analogsStatus" aria-live="polite"></span>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center">
+        <button id="btnAnalogsToggle" style="min-width: 130px">Full Library</button>
+        <span id="analogsCount" class="muted"></span>
+        <button id="btnCloseAnalogs" class="muted">Close</button>
+      </div>
+    </div>
+
+    <!-- Active filters (chips) -->
+    <div id="analogsFiltersBar">
+      <!-- chips are injected here; hidden when no filters -->
+      <button id="btnClearAllFilters" class="muted">Clear all</button>
+    </div>
+
+    <!-- Table container -->
+    <div class="grid" style="max-height:70vh; overflow-y:auto; overflow-x:hidden; border:1px solid var(--line); border-radius:10px">
+      <table id="analogsTbl" style="width:100%; border-collapse:separate; border-spacing:0; table-layout:auto">
+        <thead id="analogsThead"></thead>
+        <tbody id="analogsTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ======= Error Details Modal ======= -->
+<div id="errorModal" style="
+  position:fixed; inset:0; background:rgba(0,0,0,0.45);
+  display:none; align-items:center; justify-content:center; z-index:80;">
+  <div style="background:var(--panel); border-radius:12px; width:900px; max-width:96vw; padding:12px; box-shadow:0 10px 30px rgba(0,0,0,0.25)">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px">
+      <div>
+        <div id="errTitle" style="font-weight:700">Error</div>
+      <div class="muted">Details below  selectable & copyable</div>
+      </div>
+      <div style="display:flex; gap:8px">
+        <button id="btnCopyErr">Copy</button>
+        <button id="btnCloseErr" class="muted">Close</button>
+      </div>
+    </div>
+    <textarea id="errText" readonly
+      style="width:100%; height:360px; box-sizing:border-box; font:12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;"></textarea>
+ </div>
+</div>
+
+
+
+<!-- ======= Paste: SMILES Column Picker Modal ======= -->
+<div id="smilesColModal" style="
+  position:fixed; inset:0; background:rgba(0,0,0,0.45);
+  display:none; align-items:center; justify-content:center; z-index:90;">
+  <div style="background:var(--panel); border-radius:12px; width:780px; max-width:96vw; padding:12px; box-shadow:0 10px 30px rgba(0,0,0,0.25)">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px">
+      <div>
+        <div id="smilesColTitle" style="font-weight:700">Select SMILES Column</div>
+        <div id="smilesColSubtitle" class="muted">Multiple columns look like SMILES. Choose one.</div>
+      </div>
+      <button id="btnCloseSmilesCol" class="muted">Cancel</button>
+    </div>
+    <div id="smilesColOptions" style="display:grid; gap:8px; max-height:60vh; overflow:auto"></div>
+  </div>
+</div>
+
+<!-- ======= Paste: Header Row Confirmation Modal (ambiguous) ======= -->
+<div id="pasteHeaderConfirmModal" style="
+  position:fixed; inset:0; background:rgba(0,0,0,0.45);
+  display:none; align-items:center; justify-content:center; z-index:90;">
+  <div style="background:var(--panel); border-radius:12px; width:780px; max-width:96vw; padding:12px; box-shadow:0 10px 30px rgba(0,0,0,0.25)">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px">
+      <div>
+        <div id="pasteHeaderConfirmTitle" style="font-weight:700">Treat First Row As Headers?</div>
+        <div id="pasteHeaderConfirmText" class="muted">We couldn't confidently determine whether the first row is headers.</div>
+      </div>
+      <button id="btnClosePasteHeaderConfirm" class="muted">Cancel</button>
+    </div>
+    <textarea id="pasteHeaderConfirmPreview" readonly
+      style="width:100%; height:160px; box-sizing:border-box; font:12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;"></textarea>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px">
+      <button id="btnPasteHeaderNo" class="muted">No</button>
+      <button id="btnPasteHeaderYes" class="primary">Yes</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======= Molecule Zoom Modal ======= -->
+ <div id="molZoomModal" style="
+  position:fixed; inset:0; background:rgba(0,0,0,0.5);
+  display:none; align-items:center; justify-content:center; z-index:85;">
+  <div id="molZoomPanel" style="background:var(--panel); border-radius:12px; width: calc(var(--pep-zoom-panel-width-vw, 60) * 1vw); padding:12px; box-shadow:0 10px 30px rgba(0,0,0,0.25)">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px">
+      <div id="molZoomTitle" style="font-weight:700">Molecular Structure</div>
+      <div style="display:flex; gap:8px; align-items:center">
+        <button id="btnPepZoomFit"   title="Fit to window">Fit</button>
+        <button id="btnPepZoomOut"   title="Zoom out (Ctrl + Wheel)">-</button>
+        <button id="btnPepZoomIn"    title="Zoom in (Ctrl + Wheel)">+</button>
+        <button id="btnEditFullFromZoom">Edit Molecule</button>
+        <button id="btnClosePepZoom" class="muted">Close</button>
+      </div>
+    </div>
+    <div id="molZoomBody" style="display:flex; align-items:center; justify-content:center; width:100%; height: calc(var(--pep-zoom-body-height-vh, 60) * 1vh); overflow:auto"></div>
+  </div>
+</div>
+
+<!-- ======= SDF Import Options Modal ======= -->
+<div id="sdfImportModal" style="
+  position:fixed; inset:0; background:rgba(0,0,0,0.45);
+  display:none; align-items:center; justify-content:center; z-index:95;">
+  <div style="background:var(--panel); border-radius:12px; width:980px; max-width:96vw; padding:12px; box-shadow:0 10px 30px rgba(0,0,0,0.25)">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px">
+      <div>
+        <div style="font-weight:700">Import SDF</div>
+        <div id="sdfImportSubtitle" class="muted">Choose how to import this SDF.</div>
+      </div>
+      <button id="btnCancelSdfImport" class="muted" type="button">Cancel</button>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; align-items:start">
+      <div>
+        <div class="muted" style="font-weight:700; margin-bottom:6px">SMILES source</div>
+        <select id="sdfSmilesSource" style="width:100%"></select>
+        <div class="muted" style="margin-top:6px; font-size:12px">Select which SDF field should populate the Structure (SMILES) column.</div>
+      </div>
+      <div>
+        <div class="muted" style="font-weight:700; margin-bottom:6px">Filter tags</div>
+        <input id="sdfTagSearch" type="search" placeholder="Filter tags…" style="width:100%">
+        <div id="sdfTagHint" class="muted" style="margin-top:6px; font-size:12px"></div>
+      </div>
+    </div>
+
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px">
+      <div style="display:flex; gap:8px; align-items:center">
+        <button id="btnSdfTagsAll" type="button" class="muted">All</button>
+        <button id="btnSdfTagsNone" type="button" class="muted">None</button>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center">
+        <button id="btnDoSdfImport" type="button" class="primary">Import</button>
+      </div>
+    </div>
+
+    <div id="sdfTagList" style="
+      margin-top:10px; max-height:52vh; overflow:auto;
+      border:1px solid var(--line); border-radius:10px; padding:8px;">
+    </div>
+  </div>
+</div>
+
+<!-- ======= Third-Party import mode chooser ======= -->
+<div id="ldImportModeModal" style="
+  position:fixed; inset:0; background:rgba(0,0,0,0.45);
+  display:none; align-items:center; justify-content:center; z-index:96;">
+  <div style="background:var(--panel); border-radius:12px; width:300px; max-width:96vw; padding:12px 14px; box-shadow:0 10px 30px rgba(0,0,0,0.25)">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px">
+      <div style="font-weight:700">Third-Party Import</div>
+      <button id="btnLdModeCancel" class="muted" type="button">Cancel</button>
+    </div>
+    <div style="margin-bottom:8px">Is this a LiveDesign-based import?</div>
+    <div style="display:flex; gap:8px; justify-content:flex-end">
+      <button id="btnLdModeNo" class="muted" type="button" style="min-width:70px">No</button>
+      <button id="btnLdModeYes" class="primary" type="button" style="min-width:70px">Yes</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======= LiveDesign sheet picker ======= -->
+<div id="ldSheetPickerModal" style="
+  position:fixed; inset:0; background:rgba(0,0,0,0.45);
+  display:none; align-items:center; justify-content:center; z-index:97;">
+  <div style="background:var(--panel); border-radius:12px; width:720px; max-width:96vw; padding:12px; box-shadow:0 10px 30px rgba(0,0,0,0.25)">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px">
+      <div>
+        <div style="font-weight:700">Select Sheet</div>
+        <div id="ldSheetPickerSubtitle" class="muted"></div>
+      </div>
+      <button id="btnLdSheetCancel" class="muted" type="button">Cancel</button>
+    </div>
+    <div id="ldSheetPickerList" style="display:grid; gap:8px; max-height:58vh; overflow:auto"></div>
+  </div>
+</div>
+
+<!-- ======= LiveDesign missing identifiers warning ======= -->
+<div id="ldMissingIdModal" style="
+  position:fixed; inset:0; background:rgba(0,0,0,0.45);
+  display:none; align-items:center; justify-content:center; z-index:98;">
+  <div style="background:var(--panel); border-radius:12px; width:620px; max-width:96vw; padding:14px; box-shadow:0 10px 30px rgba(0,0,0,0.25)">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px">
+      <div style="font-weight:700">LiveDesign Import Warning</div>
+      <button id="btnLdMissingCancel" class="muted" type="button">Cancel</button>
+    </div>
+    <div id="ldMissingIdText" style="white-space:pre-wrap"></div>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px">
+      <button id="btnLdMissingNo" class="muted" type="button">No</button>
+      <button id="btnLdMissingYes" class="primary" type="button">Yes</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======= LiveDesign final mapping summary ======= -->
+<div id="ldFinalModal" style="
+  position:fixed; inset:0; background:rgba(0,0,0,0.45);
+  display:none; align-items:center; justify-content:center; z-index:99;">
+  <div style="background:var(--panel); border-radius:12px; width:min(1500px, 98vw); padding:12px; box-shadow:0 10px 30px rgba(0,0,0,0.25)">
+    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px">
+      <div style="display:flex; align-items:baseline; gap:6px; flex-wrap:wrap">
+        <div style="font-weight:700">LiveDesign Import Mapping Summary:</div>
+        <div id="ldFinalSummaryText" class="muted"></div>
+      </div>
+      <button id="btnLdFinalClose" class="muted" type="button">Close</button>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:stretch; margin-bottom:10px">
+      <div style="flex:0 0 250px; min-width:220px; max-width:280px; border:1px solid var(--line); border-radius:8px; padding:10px 8px; background:var(--row)">
+        <div style="font-weight:700; margin-bottom:8px">Destination</div>
+        <div style="display:grid; grid-template-columns:1fr; row-gap:8px;">
+          <label style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin:0; min-height:24px; cursor:pointer;">
+            <input id="ldDestinationNew" type="radio" name="ldDestination" value="new" checked style="margin:0; width:auto; min-width:auto; flex:0 0 auto;">
+            <span>Create new tab</span>
+          </label>
+          <label style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin:0; min-height:24px; cursor:pointer;">
+            <input id="ldDestinationAppend" type="radio" name="ldDestination" value="append" style="margin:0; width:auto; min-width:auto; flex:0 0 auto;">
+            <span>Append to current tab</span>
+          </label>
+        </div>
+      </div>
+
+      <div style="flex:1 1 760px; min-width:320px; display:grid; grid-template-columns:repeat(auto-fit, minmax(520px, 1fr)); gap:20px; align-content:start">
+        <button id="btnLdFinalMappedOnly" class="primary md-filter-action-btn" type="button" style="white-space:nowrap; font-size:15px; font-weight:400; height:40px; min-height:42px;">Yes, import mapped columns only</button>
+        <button id="btnLdFinalMappedPlusUnmapped" class="primary md-filter-action-btn" type="button" style="white-space:nowrap; font-size:15px; font-weight:400; height:40px; min-height:42px;">Yes, import mapped columns + remaining unmapped columns as a free-form</button>
+        <button id="btnLdFinalMappedPlusAll" class="primary md-filter-action-btn" type="button" style="white-space:nowrap; font-size:15px; font-weight:400; height:40px; min-height:42px;">Yes, import mapped columns + all columns as a free-form (expect data duplication)</button>
+        <button id="btnLdFinalAbort" class="md-filter-action-btn" type="button" style="white-space:nowrap; font-size:15px; font-weight:400; height:40px; min-height:42px;">No, abort the import</button>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:12px; align-items:start">
+      <div>
+        <div style="font-weight:700; margin-bottom:6px">Mapped columns</div>
+        <textarea id="ldFinalMappedList" readonly style="width:100%; height:260px; box-sizing:border-box; font:12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;"></textarea>
+      </div>
+      <div>
+        <div style="font-weight:700; margin-bottom:6px">Unmapped columns</div>
+        <textarea id="ldFinalUnmappedList" readonly style="width:100%; height:260px; box-sizing:border-box; font:12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;"></textarea>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden file inputs for Third-Party import -->
+<input id="importFile" type="file" accept=".json,application/json" style="display:none" multiple>
+<input id="importFileLiveDesign" type="file" accept=".csv,.xlsx,.xls,.sdf,.sd,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,chemical/x-mdl-sdfile" style="display:none">
+
+<div id="sidePane" aria-label="Molecular Designer tools panel">
+  <div id="sidePaneResizer" role="separator" aria-orientation="vertical" aria-label="Resize side panel" title="Resize side panel"></div>
+	  <div id="sidePaneHeader">
+			    <div id="sidePaneHeaderTitle">Tools</div>
+			    <div id="sidePaneHeaderControls" aria-label="Tools panel header controls">
+			      <input id="propsSearch" class="md-props-search md-props-search--header" type="search" placeholder="Search assays and data" autocomplete="off">
+			      <div id="importTabsHeaderActions" class="md-filter-actions md-pane-header-actions" data-pane-header="importtabs" role="group" aria-label="Import tabs sources">
+			        <button id="btnImportTabsThisUser" class="primary md-filter-action-btn" type="button" aria-pressed="true">From This User</button>
+			        <button id="btnImportTabsAllUsers" class="primary md-filter-action-btn" type="button" aria-pressed="false">From All Users</button>
+			        <button id="btnImportTabsThirdParty" class="primary md-filter-action-btn" type="button" aria-pressed="false">From Third Party</button>
+			      </div>
+			      <div id="aboutHeaderRow1" class="md-about-row1" role="group" aria-label="About search">
+			        <input id="aboutSearch" class="md-props-search md-props-search--header md-about-search" type="search" placeholder="Search in About" autocomplete="off" spellcheck="false">
+			        <div class="md-about-nav" role="group" aria-label="Search navigation">
+		          <button id="btnAboutPrev" class="md-about-action-btn md-about-action-btn--icon" type="button" title="Previous match" aria-label="Previous match">‹</button>
+		          <span id="aboutMatchCounter" class="md-about-counter muted" aria-label="Search match counter">0 / 0</span>
+		          <button id="btnAboutNext" class="md-about-action-btn md-about-action-btn--icon" type="button" title="Next match" aria-label="Next match">›</button>
+		        </div>
+		      </div>
+			      <div id="filterHeaderActions" class="md-filter-actions md-pane-header-actions" data-pane-header="filter" role="group" aria-label="Filter actions">
+			        <button id="btnFilterAdd" class="primary md-filter-action-btn" type="button">Add New Filter</button>
+			        <button id="btnFilterActivateAll" class="primary md-filter-action-btn" type="button">Activate All</button>
+			        <button id="btnFilterDeactivateAll" class="primary md-filter-action-btn" type="button">Deactivate All</button>
+			        <button id="btnFilterDeleteAll" class="primary md-filter-action-btn" type="button">Delete All Filters</button>
+			      </div>
+			      <div id="searchCompoundsHeaderActions" class="md-filter-actions md-pane-header-actions" data-pane-header="searchcompounds" role="group" aria-label="Search compounds actions">
+			        <button id="btnSearchCompoundsAdd" class="primary md-filter-action-btn" type="button">Add Search Filter</button>
+			        <button id="btnSearchCompoundsActivateAll" class="primary md-filter-action-btn" type="button">Activate All</button>
+			        <button id="btnSearchCompoundsDeactivateAll" class="primary md-filter-action-btn" type="button">Deactivate All</button>
+			        <button id="btnSearchCompoundsDeleteAll" class="primary md-filter-action-btn" type="button">Delete all</button>
+			        <button id="btnSearchCompoundsInitiate" class="primary md-filter-action-btn md-searchcompounds-initiate-btn" type="button">Initiate Search</button>
+			      </div>
+			      <div id="aboutHeaderActions" class="md-about-actions" role="group" aria-label="About actions">
+			        <button id="btnAboutExpandAll" class="md-about-action-btn md-about-action-btn--primary" type="button" title="Expand all sections">Expand all</button>
+			        <button id="btnAboutCollapseAll" class="md-about-action-btn md-about-action-btn--primary" type="button" title="Collapse all sections">Collapse all</button>
+			        <a id="btnAboutFeedback" class="md-about-action-btn md-about-action-btn--primary" href="mailto:ggrabovyi@scripps.edu?subject=Molecular%20Designer%20feedback" title="Send feedback" aria-label="Send feedback">Send feedback</a>
+			      </div>
+		    </div>
+		  </div>
+  <div id="sidePaneBody">
+      <!-- Compounds tools -->
+      <div class="side-pane-section" data-pane="compounds">
+          <div class="side-pane-card">
+           <div class="side-pane-card-legend">
+             <div class="side-pane-card-title">Draw a Molecule in Ketcher</div>
+             <span id="drawAddStatus" class="muted side-pane-card-legend-status"></span>
+           </div>
+           <div class="side-pane-card-body">
+             <div class="side-ketcher-shell">
+                <iframe id="ketcherSideFrame"
+                        src=""
+                        ></iframe>
+                <div class="side-ketcher-add-zone" aria-label="Ketcher quick actions">
+                  <button id="btnDrawAddRow" class="primary side-pane-card-legend-btn">Add to Table</button>
+                </div>
+              </div>
+	              <div id="drawKetcherWarn" class="muted" style="margin-top:4px; display:none;">
+	                Sketcher unavailable, please use Paste Rows instead.
+	              </div>
+	           </div>
+	           <div class="md-card-resize-handle" data-md-vresizer-target=".side-ketcher-shell" title="Drag to resize"></div>
+	          </div>
+	
+	      <div class="side-pane-card">
+	        <div class="side-pane-card-title">Paste Compounds Data</div>
+	        <div class="side-pane-card-body">
+          <div class="md-paste-wrap" aria-label="Paste compounds textarea">
+            <textarea id="pasteArea" aria-label="Paste compounds textarea input"
+              placeholder="• Paste here the identifiers in any shape and form (supports a mix of identifiers in one paste)&#10;• Supported identifiers: SMILES, Structure ID, Calibr ID, J-vial, PK-vial, wellplate&#10;&#10;OR&#10;&#10;• Paste or drag and drop the spreadsheet data (xlsx, xlsm, xltx, xltm, tsv, tab, txt, csv)&#10;• Identifier column can be anywhere&#10;• Headers are auto-detected (you will be asked if ambiguous)&#10;• Identifier lookup requires login&#10;&#10;OR&#10;&#10;• Drag and drop an SDF file (.sdf) to import structures and SD tags into a new tab"></textarea>
+            <div class="md-paste-overlay" aria-label="Paste compounds controls">
+              <button id="btnPasteRows" class="primary side-pane-card-legend-btn md-paste-btn">Add to Table</button>
+	            </div>
+	          </div>
+	        </div>
+	        <div class="md-card-resize-handle" data-md-vresizer-target="#pasteArea" title="Drag to resize"></div>
+	      </div>
+	    </div>
+
+    <!-- Data tools -->
+    <div class="side-pane-section" data-pane="data" style="display:none;">
+      <div class="md-props-pane" aria-label="Add Molecules Data">
+        <div id="propsSearchNotice" class="md-props-search-notice" role="status" aria-live="polite" style="display:none;"></div>
+        <div class="md-props-frame">
+          <div class="md-props-scroll grid" role="region" aria-label="Molecules data fields">
+            <div id="propsTbody" class="md-props-groups" role="list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+	    <!-- Filter tools -->
+	    <div class="side-pane-section" data-pane="filter" style="display:none;">
+	      <div class="md-filter-pane" aria-label="Filter">
+	        <div id="filterCards" class="md-filter-cards" role="region" aria-label="Filters list"></div>
+	      </div>
+	    </div>
+
+	    <!-- Search Compounds -->
+	    <div class="side-pane-section" data-pane="searchcompounds" style="display:none;">
+	      <div class="md-filter-pane" aria-label="Search compounds">
+	        <div id="searchCompoundsCards" class="md-filter-cards" role="region" aria-label="Search compounds filters"></div>
+	      </div>
+	    </div>
+
+	    <!-- Import Tabs -->
+	    <div class="side-pane-section" data-pane="importtabs" style="display:none;">
+	      <div class="side-pane-card md-importtabs-card">
+	        <div id="importTabsCardTitle" class="side-pane-card-title">Import tabs</div>
+	        <div class="side-pane-card-body md-importtabs-body" aria-label="Import tabs">
+	          <div id="importTabsFrame" class="md-importtabs-frame" role="region" aria-label="Import tabs table">
+	            <div class="md-importtabs-hdr">
+	              <div class="md-importtabs-search">
+	                <span>Search:</span>
+	                <input id="importTabsSearch" type="search" placeholder="type to filter..." autocomplete="off">
+	              </div>
+	              <div id="importTabsSelectedCount" class="md-importtabs-selected-count">0 tabs selected</div>
+	            </div>
+
+	            <div class="md-importtabs-scroller" role="region" aria-label="Tabs list">
+	              <table class="md-importtabs-table" aria-label="Tabs table">
+	                <thead>
+		                  <tr>
+		                    <th class="md-importtabs-col-idx">#</th>
+		                    <th>Tab Name</th>
+		                    <th class="md-importtabs-col-uistatus">UI Status</th>
+		                    <th>Visibility</th>
+		                    <th>Created By</th>
+		                    <th>Created On</th>
+		                    <th>Modified By</th>
+		                    <th>Modified On</th>
+		                    <th>Tab Number</th>
+		                  </tr>
+	                </thead>
+	                <tbody id="importTabsTbody"></tbody>
+	              </table>
+	              <div id="importTabsEmpty" class="md-importtabs-empty">No reports in the selected destination</div>
+	            </div>
+	          </div>
+
+	          <div class="md-importtabs-actions" role="group" aria-label="Import tabs actions">
+	            <button id="btnImportTabsDelete" type="button" disabled>Delete</button>
+	            <button id="btnImportTabsCopy" type="button" disabled>Copy</button>
+	            <button id="btnImportTabsHide" type="button" disabled>Hide</button>
+	            <button id="btnImportTabsUnhide" type="button" disabled>Unhide</button>
+	            <button id="btnImportTabsDisplay" type="button" class="md-importtabs-display" disabled>Display</button>
+	          </div>
+	        </div>
+	        <div class="md-card-resize-handle" data-md-vresizer-target="#importTabsFrame" data-md-vresizer-min="260" title="Drag to resize"></div>
+	      </div>
+	    </div>
+
+	    <!-- Export -->
+	    <div class="side-pane-section" data-pane="export" style="display:none;">
+	      <div class="side-pane-card settings-card">
+	        <div class="side-pane-card-body settings-body md-export-body" aria-label="Data Export">
+          <div class="settings-fieldset md-export-fieldset">
+            <div class="settings-fieldset-title">Export options</div>
+            <div class="settings-fieldset-content">
+              <div class="settings-seg-row md-export-format" id="exportFormatButtons" role="group" aria-label="Export format">
+                <button type="button" class="settings-seg-btn active" data-export-format="json" aria-pressed="true">JSON</button>
+                <button type="button" class="settings-seg-btn" data-export-format="txt" aria-pressed="false">Text (.txt)</button>
+                <button type="button" class="settings-seg-btn" data-export-format="csv" aria-pressed="false">Excel (.csv)</button>
+                <button type="button" class="settings-seg-btn" data-export-format="xlsx" aria-pressed="false">Excel (.xlsx)</button>
+                <button type="button" class="settings-seg-btn" data-export-format="docx" aria-pressed="false">Word (.docx)</button>
+                <button type="button" class="settings-seg-btn" data-export-format="sdf" aria-pressed="false">SDF (.sdf)</button>
+              </div>
+
+              <!-- Word export (DOCX) options -->
+              <div id="wordExportOptions" class="md-word-export" style="display:none;" aria-label="Word export options">
+                <div class="md-word-export-title">Word export options</div>
+
+                <div class="md-word-export-row">
+                  <div class="md-word-export-left">
+                    <div class="settings-seg-row md-word-cols" id="wordColModeButtons" role="group" aria-label="Columns selection mode">
+                      <button type="button" class="settings-seg-btn active" data-word-colmode="all" aria-pressed="true">All columns</button>
+                      <div class="md-word-custom-wrap">
+                        <button type="button" class="settings-seg-btn" data-word-colmode="custom" aria-pressed="false">Custom columns</button>
+                        <div id="wordColumnsHint" class="muted md-word-cols-hint" style="display:none;"></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="settings-seg-row md-word-orient" id="wordOrientationButtons" role="group" aria-label="Page orientation">
+                    <button type="button" class="settings-seg-btn active" data-word-orient="portrait" aria-pressed="true">Portrait</button>
+                    <button type="button" class="settings-seg-btn" data-word-orient="landscape" aria-pressed="false">Landscape</button>
+                  </div>
+                </div>
+
+                <div class="md-word-export-row">
+                  <div class="settings-seg-row md-word-struct" id="wordStructModeButtons" role="group" aria-label="Structure column export">
+                    <button type="button" class="settings-seg-btn" data-word-structmode="smiles" aria-pressed="false">Structures as smiles</button>
+                    <button type="button" class="settings-seg-btn active" data-word-structmode="pictures" aria-pressed="true">Structures as pictures</button>
+                  </div>
+                  <button type="button" id="btnWordExportDo" class="md-word-export-btn" title="Export Word document">Export</button>
+                </div>
+              </div>
+
+              <div class="md-export-actions" aria-label="Export actions">
+                <div class="settings-seg-row md-export-scope" id="exportScopeButtons" role="group" aria-label="Export scope">
+                  <button type="button" class="settings-seg-btn active" data-export-scope="current" aria-pressed="true">Current Tab</button>
+                  <button type="button" class="settings-seg-btn" data-export-scope="all" aria-pressed="false">All Tabs</button>
+                </div>
+                <button type="button" id="btnExportDo" class="md-export-btn" title="Export now">Export</button>
+              </div>
+
+              <div id="exportHelp" class="muted md-export-help">XLSX export uses the local API server.</div>
+              <div id="exportLockNotice" class="muted md-export-lock" style="display:none;">Import in progress. Export is disabled until it finishes.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+		    <!-- Peptide Designer Functions -->
+		    <div class="side-pane-section" data-pane="pd" style="display:none;">
+	      <div class="side-pane-card">
+	        <div class="side-pane-card-title">Peptide Designer Functions</div>
+	        <div class="side-pane-card-body">
+	          <div class="md-pd-functions-row">
+	            <button id="btnBreak" type="button" class="primary md-pd-functions-btn" disabled>Break Down Peptides</button>
+	            <button id="btnPdCompare" type="button" class="primary md-pd-functions-btn">Compare to a Selected Row</button>
+	          </div>
+	        </div>
+	      </div>
+	
+	      <div class="side-pane-card">
+	        <div class="side-pane-card-title">Peptide Residues Viewing Mode</div>
+	        <div class="side-pane-card-body">
+	          <div class="settings-seg-row" id="resModeButtons" role="group" aria-label="Peptide Residues Viewing Mode">
+	            <button type="button" class="settings-seg-btn" data-resmode="one" aria-pressed="false">1-letter</button>
+	            <button type="button" class="settings-seg-btn" data-resmode="three" aria-pressed="false">3-letter</button>
+	            <button type="button" class="settings-seg-btn" data-resmode="mixed" aria-pressed="false">mixed</button>
+	            <button type="button" class="settings-seg-btn" data-resmode="smiles" aria-pressed="false">smiles</button>
+	            <button type="button" class="settings-seg-btn" data-resmode="struct" aria-pressed="false">structures</button>
+	          </div>
+	
+	          <!-- Keep select#resMode in DOM (hidden) for legacy code paths + per-tab snapshots -->
+	          <select id="resMode" class="settings-hidden-select" aria-hidden="true" tabindex="-1">
+	            <option value="one">1-LETTER</option>
+	            <option value="three">3-LETTER</option>
+	            <option value="mixed">MIXED</option>
+	            <option value="smiles">SMILES</option>
+	            <option value="struct" selected>STRUCTURES</option>
+	          </select>
+	        </div>
+	      </div>
+		    </div>
+
+	    <!-- About -->
+	    <div class="side-pane-section" data-pane="about" style="display:none;">
+	      <div class="side-pane-card settings-card md-about-card">
+	        <div class="side-pane-card-body settings-body md-about-body" aria-label="About">
+	          <div id="aboutContent" class="md-about-content" role="document" aria-label="About content">
+	            <div class="muted">Loading…</div>
+	          </div>
+	        </div>
+	      </div>
+	    </div>
+	
+	    <!-- Settings -->
+	    <div class="side-pane-section" data-pane="settings" style="display:none;">
+      <div class="side-pane-card settings-card">
+        <div class="side-pane-card-body settings-body">
+		          <div class="settings-fieldset">
+		            <div class="settings-fieldset-title">Import &amp; Performance</div>
+		            <div class="settings-fieldset-content">
+		              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px">
+		                <div>Max rows per tab</div>
+		                <input id="settingMaxRowsPerTab" type="number" min="1000" max="200000" step="1000" style="width:140px">
+		              </div>
+		              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px">
+		                <div>Max tabs</div>
+		                <input id="settingMaxTabs" type="number" min="1" max="100" step="1" style="width:140px">
+		              </div>
+		              <div class="muted" style="font-size:12px">
+		                Large imports automatically spill into new tabs up to these limits; extra rows are skipped with a warning.
+		              </div>
+		            </div>
+		          </div>
+		
+			          <div class="settings-fieldset">
+			            <div class="settings-fieldset-title">Structures Renderings</div>
+			            <div class="settings-fieldset-content">
+			              <div class="settings-seg-row" id="structRenderButtons" role="group" aria-label="Structures Renderings">
+			                <button type="button" class="settings-seg-btn settings-seg-btn--render" data-structrender="colored" aria-pressed="false">colored</button>
+			                <button type="button" class="settings-seg-btn settings-seg-btn--render" data-structrender="monochrome" aria-pressed="false">monochrome</button>
+			                <button type="button" class="settings-seg-btn settings-seg-btn--render" data-structrender="smiles" aria-pressed="false">
+			                  <span>smiles</span>
+			                  <span class="settings-seg-sub">structure column only</span>
+			                </button>
+			              </div>
+			
+			              <!-- Keep select#structRenderMode in DOM (hidden) for per-tab snapshots -->
+			              <select id="structRenderMode" class="settings-hidden-select" aria-hidden="true" tabindex="-1">
+			                <option value="colored" selected>COLORED</option>
+			                <option value="monochrome">MONOCHROME</option>
+			                <option value="smiles">SMILES</option>
+			              </select>
+			            </div>
+			          </div>
+
+			          <div class="settings-fieldset" id="assaysDataSettingsFieldset">
+			            <div class="settings-fieldset-title">Assays Data Settings</div>
+			            <div class="settings-fieldset-content">
+			              <button id="btnRefreshAssaysList" type="button" class="primary md-assays-refresh-btn" disabled>Refresh Assays List</button>
+			              <div id="assaysRefreshStatus" class="md-assays-refresh-status" style="display:none;">
+			                <div class="md-assays-refresh-status-line">Assay list refresh is ongoing</div>
+			                <div id="assaysRefreshStatusMeta" class="muted md-assays-refresh-status-meta"></div>
+			              </div>
+			              <div id="assaysRefreshError" class="muted md-assays-refresh-error" style="display:none;"></div>
+			            </div>
+			          </div>
+
+			          <div class="settings-fieldset" id="compoundsDatabaseSettingsFieldset">
+			            <div class="settings-fieldset-title">Compounds Database Settings</div>
+			            <div class="settings-fieldset-content">
+			              <button id="btnRefreshCompoundsDatabaseFilters" type="button" class="primary md-assays-refresh-btn" disabled>Refresh Compounds Database Filters</button>
+			              <div id="compoundsFiltersRefreshStatus" class="md-assays-refresh-status" style="display:none;">
+			                <div class="md-assays-refresh-status-line">Compounds database filters refresh is ongoing</div>
+			                <div id="compoundsFiltersRefreshStatusMeta" class="muted md-assays-refresh-status-meta"></div>
+			              </div>
+			              <div id="compoundsFiltersRefreshError" class="muted md-assays-refresh-error" style="display:none;"></div>
+			            </div>
+			          </div>
+			        </div>
+			      </div>
+			    </div>
+			  </div>
+	</div>
+
+<div id="tabStripShell" aria-label="Worksheets">
+  <div id="tabStrip" aria-label="Worksheets" role="tablist"></div>
+  <div id="tabStripNav" aria-label="Scroll worksheet tabs">
+    <button id="tabStripNavLeft" class="tab-strip-nav-btn" type="button" title="Scroll tabs left" aria-label="Scroll tabs left">
+      <svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M7.5 1.2L2.5 5l5 3.8"/></svg>
+    </button>
+    <button id="tabStripNavRight" class="tab-strip-nav-btn" type="button" title="Scroll tabs right" aria-label="Scroll tabs right">
+      <svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2.5 1.2L7.5 5l-5 3.8"/></svg>
+    </button>
+  </div>
+</div>
+
+<div id="mainGrid" class="grid">
+  <div id="mainGridHeaderSpacer" aria-hidden="true"></div>
+  <table id="tbl">
+    <thead><tr id="theadRow"></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<!-- Context menu -->
+
+<div id="ctxMenu" class="md-menu" aria-label="Cell context menu">
+  <button id="ctxEdit" type="button">Edit Residue</button>
+  <button id="ctxEditFull" type="button">Edit Molecule</button>
+  <button id="ctxEditStaple" type="button" style="display:none">Edit Staple</button>
+  <button id="ctxFindAnalogs" type="button">Find Commercial Analogs</button>
+</div>
+
+<!-- Analogs header context menu -->
+<div id="analogsHdrMenu" class="md-menu" aria-label="Analogs header menu">
+  <button id="hdrMenuRange" type="button">Range Slider</button>
+  <button id="hdrMenuSubstructure" type="button">Substructure Search</button>
+  <!-- Substructure opens Ketcher empty; returns matches; original stays pinned -->
+</div>
+
+<!-- Main grid header context menu (freeze columns) -->
+<div id="colHdrMenu" class="md-menu" aria-label="Column header menu">
+  <button id="btnColToggle" type="button">Freeze Column</button>
+  <button id="btnColLotView" type="button" style="display:none">Show lot view</button>
+  <button id="btnColDataView" type="button" style="display:none">Data view mode</button>
+
+  <!-- Only shown for custom columns -->
+  <button id="btnColRename" type="button" style="display:none">Rename Column</button>
+
+  <!-- Add new column button -->
+  <button id="btnColAddRight" type="button">Add New Column</button>
+  <button id="btnColDuplicate" type="button" style="display:none">Duplicate Column</button>
+
+  <!-- Only for residue columns -->
+  <button id="btnColResFilter" type="button" style="display:none">Filter by Residue</button>
+
+  <!-- Delete custom column -->
+  <button id="btnColDelete" type="button" style="display:none" class="md-menu-danger">Delete Column</button>
+</div>
+
+		<!-- Assay data view mode submenu (for numeric assay columns) -->
+		<div id="colHdrDataViewMenu" class="md-menu md-hdr-submenu" aria-label="Data view mode submenu">
+		  <div class="md-menu-row md-dv-item" data-dv-mode="avg" role="button" tabindex="0">
+			    <span>(default) average | # after decimal:</span>
+			    <input id="dvAvgDp" class="md-menu-input md-dp-box" type="text" value="3" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="Average decimal places">
+			    <button id="dvAvgKindBtn" class="md-dv-kind-badge" type="button" aria-label="Average type (click to toggle)">
+			      <span class="md-dv-kind-main">Arithmetic</span>
+			      <span class="md-dv-kind-sub">click to change</span>
+			    </button>
+		  </div>
+		  <div class="md-menu-row md-dv-item" data-dv-mode="sd" role="button" tabindex="0">
+			    <span>standard deviation | # after decimal:</span>
+			    <input id="dvSdDp" class="md-menu-input md-dp-box" type="text" value="3" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="Standard deviation decimal places">
+			    <button id="dvSdKindBtn" class="md-dv-kind-badge" type="button" aria-label="Standard deviation type (click to toggle)">
+			      <span class="md-dv-kind-main">Arithmetic</span>
+			      <span class="md-dv-kind-sub">click to change</span>
+			    </button>
+		  </div>
+	  <div class="md-menu-row md-dv-item md-dv-report" data-dv-mode="report" role="button" tabindex="0">
+	    <span id="dvReportLabel">reporting format | average ± sd </span>
+	    <span id="dvExtBadge" class="md-dv-ext-badge" role="button" tabindex="0" aria-label="Reporting units menu">EXT</span>
+	    <span> (count)</span>
+	  </div>
+		  <button type="button" class="md-dv-item" data-dv-mode="unagg">unaggregated</button>
+		  <button type="button" class="md-dv-item" data-dv-mode="unagg_date">unaggregated with date</button>
+		  <button type="button" class="md-dv-item" data-dv-mode="lot">lot view</button>
+		  <button type="button" class="md-dv-item" data-dv-mode="count">count</button>
+	  <button type="button" class="md-dv-item" data-dv-mode="latest">latest value</button>
+	  <button type="button" class="md-dv-item" data-dv-mode="max">largest value</button>
+	  <button type="button" class="md-dv-item" data-dv-mode="earliest">earliest value</button>
+	  <button type="button" class="md-dv-item" data-dv-mode="min">smallest value</button>
+	</div>
+
+	<!-- Reporting format EXT submenu -->
+	<div id="colHdrDataViewExtMenu" class="md-menu md-hdr-submenu" aria-label="Reporting units submenu">
+	  <button type="button" class="md-ext-item" data-ext-mode="none">none</button>
+	  <button type="button" class="md-ext-item" data-ext-mode="default" id="dvExtDefaultBtn">default (uM, min, %, etc.)</button>
+		  <div class="md-menu-row md-ext-item" data-ext-mode="custom" role="button" tabindex="0">
+		    <span>custom:</span>
+		    <input id="dvExtCustom" class="md-menu-input" type="text" placeholder="e.g. µM" aria-label="Custom reporting units">
+		  </div>
+		</div>
+
+	<!-- Filter column picker (Filter pane) -->
+	<div id="colHdrFilterSelection" class="md-menu md-hdr-submenu" aria-label="Select a column to filter by">
+	  <div class="md-menu-row md-filter-colhdr-sticky" role="presentation">Select a column to filter by</div>
+	  <!-- Buttons are injected dynamically -->
+	</div>
+
+	<!-- Search Compounds filter picker -->
+	<div id="searchCompoundsFilterSelection" class="md-menu md-hdr-submenu" aria-label="Select a search filter">
+	  <div class="md-menu-row md-filter-colhdr-sticky" role="presentation">Select a search filter</div>
+	  <!-- Buttons are injected dynamically -->
+	</div>
+	
+	<!-- Row context menu (leftmost checkbox column) -->
+	<div id="rowMenu" class="md-menu" aria-label="Row menu">
+	  <button id="rowFreeze" type="button">Freeze</button>
+	  <button id="rowUnfreeze" type="button" style="display:none">Unfreeze</button>
+	  <button id="rowDelete" type="button" class="md-menu-danger">Delete</button>
+	</div>
+
+<!-- RTUMs context menu -->
+<div id="rtumsMenu" class="md-menu" aria-label="RTUMs menu">
+  <button id="rtumsViewLog" type="button">View Real-Time Messages Log</button>
+</div>
+
+<!-- RTUMs log modal -->
+<div id="rtumsLogModal" role="dialog" aria-modal="true" aria-label="Real-Time Messages Log">
+  <div class="rtums-dlg">
+    <div class="rtums-hdr">
+      <div class="rtums-title">Real-Time Messages Log</div>
+      <div class="rtums-actions">
+        <button id="btnRtumsClose" class="muted">Close</button>
+      </div>
+    </div>
+    <div class="rtums-body" role="region" aria-label="Messages log">
+      <table id="rtumsLogTbl">
+        <thead>
+          <tr>
+            <th data-key="ts" class="sort-desc" title="Sort by date/time">Date/Time</th>
+            <th data-key="msg" title="Sort by message">Message</th>
+          </tr>
+        </thead>
+        <tbody id="rtumsLogTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Range slider popover -->
+  <div id="rangePopover">
+    <div class="rg-head">
+      <div id="rgTitle" class="rg-title">Range</div>
+      <div class="rg-actions-top">
+        <button id="rgReset" class="rg-btn rg-outline" type="button">Reset</button>
+        <button id="rgClear" class="rg-btn rg-danger" type="button">Delete</button>
+        <button id="rgApply" class="rg-btn primary" type="button">Apply</button>
+      </div>
+    </div>
+
+    <div class="rg-row">
+      <div class="rg-box"><input id="rgMinBox" type="number" step="0.01"></div>
+      <div class="rg-track">
+        <div class="rg-fill"></div>  <!-- Colored segment between handles -->
+        <input id="rgMin" type="range">
+        <input id="rgMax" type="range">
+      </div>
+      <div class="rg-box"><input id="rgMaxBox" type="number" step="0.01"></div>
+    </div>
+
+    <div class="rg-toggles">
+      <div class="rg-toggle-group" aria-label="Range mode">
+        <button id="rgModeRegular" class="rg-btn rg-toggle" type="button" aria-pressed="true">Regular</button>
+        <button id="rgModeInverted" class="rg-btn rg-toggle" type="button" aria-pressed="false">Inverted</button>
+      </div>
+      <div class="rg-toggle-group" aria-label="Range active">
+        <button id="rgStateActive" class="rg-btn rg-toggle" type="button" aria-pressed="true">Active</button>
+        <button id="rgStateInactive" class="rg-btn rg-toggle" type="button" aria-pressed="false">Not active</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Residue filter popover -->
+  <div id="resFilterPopover" style="display:none; position:fixed; z-index:70; min-width:260px; max-width:340px; background:var(--panel); border:1px solid var(--line-dark); border-radius:10px; box-shadow:0 10px 24px rgba(0,0,0,.18); padding:8px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px">
+      <div id="rfTitle" style="font-weight:700">Residue filter</div>
+      <button id="rfClose" class="muted">Close</button>
+    </div>
+    <div id="rfList" style="max-height:300px; overflow:auto; display:flex; flex-direction:column; gap:6px"></div>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px">
+      <button id="rfClear" class="muted">Clear</button>
+      <button id="rfApply" class="primary">Filter</button>
+    </div>
+  </div>
+
+  <!-- ===== User identity modal (startup capture) ===== -->
+  <div id="userModal" style="position:fixed; inset:0; background:rgba(0,0,0,0.45); display:none; align-items:center; justify-content:center; z-index:120;">
+    <div class="dlg-export" style="max-width:420px;">
+      <div class="hdr">
+        <h3>Welcome</h3>
+        <!-- No Cancel: a user must be provided to continue -->
+      </div>
+      <div class="muted" style="margin-top:6px;">
+        Sign in for full database access, or continue as a guest (limited functionality)
+      </div>
+      <div class="form" style="grid-template-columns: 140px 1fr;">
+        <div class="lbl">Username</div>
+        <div class="ctl" style="width:100%">
+          <input id="userNameInput" type="text" inputmode="text" autocomplete="username"
+                 placeholder="Username" style="width:100%">
+        </div>
+        <div class="lbl">Password</div>
+        <div class="ctl" style="width:100%">
+          <input id="userPassInput" type="password" autocomplete="current-password"
+                 placeholder="Password" style="width:100%">
+          <div id="userAuthErr" class="muted" style="color:#b91c1c"></div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:space-between; margin-top:10px">
+        <button id="btnUserGuest" class="muted" type="button">Continue as Guest</button>
+        <button id="btnUserApply" class="primary" type="button">Sign in</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

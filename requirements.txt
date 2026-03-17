@@ -1,0 +1,22 @@
+# Molecular Designer Python dependencies (Linux)
+# Tested with Python 3.12.3 on 2026-02-26.
+# Install with:
+#   python -m pip install -r requirements.txt
+
+requests==2.32.5
+# HTTP client used by login/smiles/location/CAS integrations.
+
+psycopg2-binary==2.9.11
+# PostgreSQL driver used by well-data, ACAS assay, and search-compounds DB queries.
+
+rdkit==2025.9.3
+# Cheminformatics engine used for molecular rendering, properties, validation, and structure operations.
+
+python-docx==1.2.0
+# DOCX export support used by word_docx_export.py.
+
+lxml==6.0.2
+# XML processing used directly (split_guardrails_check.py) and by python-docx.
+
+openpyxl==3.1.5
+# XLSX read/write support used by project Excel tooling workflows.

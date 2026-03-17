@@ -1,0 +1,802 @@
+/* Dark mode theme for Ketcher standalone build.
+ * All key colors are controlled via CSS variables below.
+ * Toggle is driven by adding/removing the `dark-mode` class on <html>.
+ */
+
+html.dark-mode {
+  /* Core surfaces */
+  --dm-bg: #2A2C34;
+  --dm-bg-alt: #2A2C34;
+  --dm-card-bg: #202128;
+  --dm-card-border: #343541;
+  --dm-dialog-bg: #1e1f26;
+
+  /* Text & lines */
+  --dm-text: #f5f5f7;
+  --dm-muted: #a1a4b2;
+  --dm-border: #3a3d4a;
+
+  /* Toolbars & side panels */
+  --dm-toolbar-bg: #2A2C34;
+  --dm-toolbar-icon: #e5e7f0;
+  --dm-toolbar-icon-muted: #a1a4b2;
+  --dm-toolbar-icon-active: #167782;
+  --dm-sidebar-bg: #262830;
+  --dm-toolbar-panel-radius: 10px;
+
+  /* Canvas */
+  --dm-canvas-bg: #2A2C34;
+  --dm-bond: #ffffff;
+
+  /* Logo */
+  --dm-logo-filter: invert(1) hue-rotate(180deg);
+
+  /* Contexify (context menu) overrides */
+  --contexify-menu-bgColor: var(--dm-dialog-bg);
+  --contexify-item-color: var(--dm-text);
+  --contexify-separator-color: rgba(255, 255, 255, 0.15);
+  --contexify-activeItem-bgColor: #2f68c6;
+  --contexify-activeItem-color: #ffffff;
+  --contexify-rightSlot-color: var(--dm-muted);
+  --contexify-activeRightSlot-color: #ffffff;
+  --contexify-arrow-color: var(--dm-muted);
+  --contexify-activeArrow-color: #ffffff;
+}
+
+html.dark-mode,
+html.dark-mode body {
+  background-color: var(--dm-bg);
+  color: var(--dm-text);
+}
+
+html.dark-mode #root {
+  background-color: var(--dm-bg);
+}
+
+/* Root app container and canvas */
+html.dark-mode .App-module_app__8cgyF {
+  background-color: var(--dm-bg);
+}
+
+html.dark-mode .StructEditor-module_canvas__LLnzh.App-module_canvas__taJxn {
+  background-color: var(--dm-canvas-bg);
+}
+
+/* --- Canvas -------------------------------------------------------------- */
+
+html.dark-mode svg[data-testid="canvas"] {
+  background-color: var(--dm-canvas-bg);
+}
+
+/* Bonds drawn in pure black become light in dark mode */
+html.dark-mode svg[data-testid="canvas"] path[stroke="#000000"] {
+  stroke: var(--dm-bond);
+}
+
+/* Aromatic ring circles are <circle stroke="#000000">; keep them visible in dark mode. */
+html.dark-mode svg[data-testid="canvas"] circle[stroke="#000000"],
+html.dark-mode svg[data-testid="canvas"] circle[stroke="#000"] {
+  stroke: var(--dm-bond);
+}
+
+html.dark-mode svg[data-testid="canvas"] path[fill="#000000"] {
+  fill: var(--dm-bond);
+}
+
+/* Black atom labels become light; colored atoms (e.g. O with #ff0d0d) stay as-is */
+html.dark-mode svg[data-testid="canvas"] text[fill="#000000"] {
+  fill: var(--dm-bond);
+}
+
+/* --- Scrollbars (global; dark mode) --------------------------------------- */
+/* Match Molecular Designer dark UI (subtle thumb on dark track). */
+html.dark-mode {
+  --ketcher-scrollbar-thumb: rgba(229, 231, 235, 0.30);
+  --ketcher-scrollbar-thumb-hover: rgba(229, 231, 235, 0.44);
+  --ketcher-scrollbar-track: var(--dm-toolbar-bg);
+
+  scrollbar-color: var(--ketcher-scrollbar-thumb) var(--ketcher-scrollbar-track);
+  scrollbar-width: auto;
+}
+
+html.dark-mode * {
+  scrollbar-color: var(--ketcher-scrollbar-thumb) var(--ketcher-scrollbar-track);
+  scrollbar-width: auto;
+}
+
+/* WebKit-based browsers (Chrome/Edge/Safari) */
+html.dark-mode::-webkit-scrollbar,
+html.dark-mode *::-webkit-scrollbar {
+  background-color: var(--ketcher-scrollbar-track);
+}
+
+html.dark-mode::-webkit-scrollbar-track,
+html.dark-mode *::-webkit-scrollbar-track {
+  background-color: var(--ketcher-scrollbar-track);
+}
+
+html.dark-mode::-webkit-scrollbar-thumb,
+html.dark-mode *::-webkit-scrollbar-thumb {
+  background-color: var(--ketcher-scrollbar-thumb);
+  border-radius: 10px;
+}
+
+html.dark-mode::-webkit-scrollbar-thumb:hover,
+html.dark-mode *::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ketcher-scrollbar-thumb-hover);
+}
+
+html.dark-mode::-webkit-scrollbar-corner,
+html.dark-mode *::-webkit-scrollbar-corner {
+  background-color: var(--ketcher-scrollbar-track);
+}
+
+/* --- Top toolbar --------------------------------------------------------- */
+
+html.dark-mode [data-testid="top-toolbar"] {
+  background-color: var(--dm-toolbar-bg);
+  border-bottom: 1px solid var(--dm-border);
+}
+
+html.dark-mode [data-testid="top-toolbar"] button {
+  color: var(--dm-toolbar-icon);
+}
+
+html.dark-mode [data-testid="top-toolbar"] button:disabled {
+  color: var(--dm-toolbar-icon-muted);
+}
+
+html.dark-mode [data-testid="top-toolbar"] button:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+html.dark-mode [data-testid="top-toolbar"] svg path[fill="#333"],
+html.dark-mode [data-testid="top-toolbar"] svg path[fill="#231F20"] {
+  fill: var(--dm-toolbar-icon);
+}
+
+/* Dropdown expand triangles (multi-tool menus): default is black; match canvas/bonds in dark mode. */
+html.dark-mode svg[data-testid="dropdown-expand"],
+html.dark-mode svg[data-testid="dropdown-expand"] path {
+  fill: var(--dm-bond);
+}
+
+/* Copy button dropdown triangle: inherit currentColor so disabled state matches other icons. */
+html.dark-mode [data-testid="copy-button-dropdown-triangle"] svg,
+html.dark-mode [data-testid="copy-button-dropdown-triangle"] svg path {
+  fill: currentColor;
+}
+
+/* --- Selection toolbar (expanded mini menu) ------------------------------- */
+html.dark-mode [data-testid="selection-toolbar"] {
+  background-color: var(--dm-dialog-bg) !important;
+  color: var(--dm-text);
+  border: 1px solid var(--dm-border);
+  border-radius: 10px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75);
+}
+
+html.dark-mode [data-testid="selection-toolbar"] button {
+  color: var(--dm-toolbar-icon);
+}
+
+html.dark-mode [data-testid="selection-toolbar"] button:disabled {
+  color: var(--dm-toolbar-icon-muted);
+}
+
+html.dark-mode [data-testid="selection-toolbar"] button:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+html.dark-mode [data-testid="selection-toolbar"] svg path[fill="#333"],
+html.dark-mode [data-testid="selection-toolbar"] svg path[fill="#231F20"] {
+  fill: var(--dm-toolbar-icon);
+}
+
+/* Prevent flicker on theme toggle: MUI animates color/bg changes by default. */
+[data-testid="zoom-selector"]{
+  transition: none !important;
+}
+
+/* Zoom selector button */
+html.dark-mode [data-testid="zoom-selector"] {
+  background-color: var(--dm-bg-alt);
+  color: var(--dm-text);
+  border-color: var(--dm-border);
+}
+
+/* Zoom dropdown popover */
+html.dark-mode .MuiPaper-root.MuiPopover-paper,
+html.dark-mode .css-1dmzujt {
+  background-color: var(--dm-dialog-bg) !important;
+  color: var(--dm-text);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8) !important;
+}
+
+html.dark-mode [data-testid='zoom-value'] {
+  background-color: var(--dm-bg-alt) !important;
+  color: var(--dm-text);
+  border: 1px solid var(--dm-border);
+}
+
+/* Internal zoom popover layout */
+html.dark-mode .css-1ksydy {
+  background-color: var(--dm-dialog-bg) !important;
+  color: var(--dm-text);
+}
+
+html.dark-mode .css-emb7eh {
+  background-color: var(--dm-bg-alt) !important;
+  color: var(--dm-text);
+}
+
+html.dark-mode .css-2dwyqb {
+  color: var(--dm-text);
+}
+
+html.dark-mode .css-2dwyqb .css-7metqy {
+  color: var(--dm-muted);
+}
+
+html.dark-mode
+  [data-testid='zoom-out'],
+html.dark-mode
+  [data-testid='zoom-in'],
+html.dark-mode
+  [data-testid='zoom-default'] {
+  background-color: transparent;
+  color: var(--dm-text);
+}
+
+html.dark-mode
+  [data-testid='zoom-out']:hover,
+html.dark-mode
+  [data-testid='zoom-in']:hover,
+html.dark-mode
+  [data-testid='zoom-default']:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+html.dark-mode
+  [data-testid='zoom-out'].Mui-disabled,
+html.dark-mode
+  [data-testid='zoom-in'].Mui-disabled,
+html.dark-mode
+  [data-testid='zoom-default'].Mui-disabled {
+  color: var(--dm-muted);
+}
+
+/* Molecules/macromolecules mode toggle pill */
+html.dark-mode [data-testid="polymer-toggler"] {
+  background-color: var(--dm-bg-alt);
+  color: var(--dm-text);
+}
+
+/* --- Dialogs, drawers, and papers (MUI) ---------------------------------- */
+
+html.dark-mode .MuiPaper-root,
+html.dark-mode .MuiDrawer-paper {
+  background-color: var(--dm-dialog-bg);
+  color: var(--dm-text);
+}
+
+html.dark-mode .MuiPaper-root.ketcher-dialog {
+  background-color: var(--dm-dialog-bg);
+}
+
+html.dark-mode .MuiDialogTitle-root,
+html.dark-mode .MuiDialogContent-root,
+html.dark-mode .MuiDialogActions-root {
+  background-color: transparent;
+  color: var(--dm-text);
+}
+
+/* Inputs and selectors inside dialogs */
+html.dark-mode input,
+html.dark-mode textarea,
+html.dark-mode select {
+  background-color: #23252f;
+  color: var(--dm-text);
+  border-color: var(--dm-border);
+}
+
+html.dark-mode input::placeholder,
+html.dark-mode textarea::placeholder {
+  color: var(--dm-muted);
+}
+
+/* Tabs and accordions */
+html.dark-mode .MuiTabs-root,
+html.dark-mode .MuiAccordion-root {
+  background-color: var(--dm-bg-alt);
+}
+
+html.dark-mode .MuiTab-root,
+html.dark-mode .MuiAccordionSummary-root {
+  color: var(--dm-text);
+}
+
+/* Buttons */
+html.dark-mode .MuiButton-root {
+  color: var(--dm-text);
+}
+
+html.dark-mode .MuiButton-root.MuiButton-containedPrimary,
+html.dark-mode .MuiButton-root.MuiButton-contained {
+  background-color: var(--dm-toolbar-icon-active);
+  color: #ffffff;
+}
+
+html.dark-mode .MuiButton-root.MuiButton-outlined {
+  border-color: var(--dm-border);
+  color: var(--dm-text);
+}
+
+/* Settings / library / periodic-table cards & tiles */
+html.dark-mode .MuiCard-root,
+html.dark-mode [class*="Card-module_"],
+html.dark-mode [class*="Tile-module_"] {
+  background-color: var(--dm-card-bg);
+  border-color: var(--dm-card-border);
+}
+
+/* Structure library grid and periodic table cells often rely on border + bg */
+html.dark-mode [class*="TemplatesLibrary-module_"],
+html.dark-mode [class*="PeriodicTable-module_"] {
+  background-color: var(--dm-dialog-bg);
+}
+
+/* --- Side panels / macromolecule builder --------------------------------- */
+
+html.dark-mode [class*="SidePanel-module_"],
+html.dark-mode [class*="RightToolbar-module_"],
+html.dark-mode [class*="LeftToolbar-module_"] {
+  background-color: var(--dm-sidebar-bg);
+}
+
+/* Remove static card-like shading around toolbar groups */
+html.dark-mode .LeftToolbar-module_group__0s41t,
+html.dark-mode .LeftToolbar-module_groupItem__OqQu0,
+html.dark-mode .RightToolbar-module_group__3mhUx,
+html.dark-mode .RightToolbar-module_groupItem__KHL-v {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none;
+}
+
+html.dark-mode .LeftToolbar-module_buttons__lnIjn,
+html.dark-mode .RightToolbar-module_buttons__YxRHI {
+  border-radius: var(--dm-toolbar-panel-radius);
+}
+
+html.dark-mode .App-module_left__2iz-i,
+html.dark-mode .App-module_right__U7A5Q {
+  background-color: transparent;
+}
+
+/* --- Bottom template toolbar --------------------------------------------- */
+
+html.dark-mode [data-testid="bottom-toolbar"] {
+  background-color: var(--dm-toolbar-bg);
+  border-top: 0px solid var(--dm-border);
+}
+
+html.dark-mode .BottomToolbar-module_group__b-pGt {
+  background-color: #262830;
+  border-radius: 8px;
+}
+
+/* Arrow scroll controls (template toolbar pagination buttons) */
+html.dark-mode .ArrowScroll-module_scroll__h9kCx {
+  background-color: #2A2C34;
+}
+
+html.dark-mode .ArrowScroll-module_button__ygMgL {
+  color: var(--dm-toolbar-icon);
+}
+
+html.dark-mode .ArrowScroll-module_button__ygMgL:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+html.dark-mode .ArrowScroll-module_button__ygMgL:disabled {
+  color: var(--dm-toolbar-icon-muted);
+}
+
+html.dark-mode .ActionButton-module_button__nfoWQ {
+  background-color: transparent;
+  color: var(--dm-toolbar-icon);
+}
+
+html.dark-mode .ActionButton-module_button__nfoWQ:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+/* Restore Ketcher active-state highlight (overridden by dark theme button rules). */
+html.dark-mode .ActionButton-module_button__nfoWQ.ActionButton-module_selected__kPCxA,
+html.dark-mode .ActionButton-module_button__nfoWQ:active {
+  background: var(--dm-toolbar-icon-active);
+  color: #ffffff;
+}
+
+html.dark-mode .ActionButton-module_button__nfoWQ.ActionButton-module_selected__kPCxA:hover,
+html.dark-mode .ActionButton-module_button__nfoWQ:active:hover {
+  background-color: #188794;
+}
+
+html.dark-mode
+  .ActionButton-module_button__nfoWQ.ActionButton-module_selected__kPCxA
+  svg
+  path[fill="#333"],
+html.dark-mode
+  .ActionButton-module_button__nfoWQ.ActionButton-module_selected__kPCxA
+  svg
+  path[fill="#231F20"] {
+  fill: #ffffff;
+}
+
+html.dark-mode [data-testid="bottom-toolbar"] kbd {
+  background-color: #2b2d38;
+  color: var(--dm-text);
+  border-color: var(--dm-border);
+}
+
+/* --- Right toolbar atom buttons ------------------------------------------ */
+
+html.dark-mode [data-testid="right-toolbar"] button {
+  background-color: transparent;
+}
+
+html.dark-mode [data-testid="right-toolbar"] button:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+/* Right toolbar: keep H and C visible on dark */
+html.dark-mode [data-testid="H-button"] span,
+html.dark-mode [data-testid="C-button"] span {
+  color: var(--dm-text);
+}
+
+/* Left toolbar multi-tool dropdown panel */
+html.dark-mode [data-testid="multi-tool-dropdown"] {
+  background-color: var(--dm-dialog-bg);
+  color: var(--dm-text);
+  border: 1px solid var(--dm-border);
+  box-shadow: none;
+}
+
+/* --- Structure Library dialog -------------------------------------------- */
+
+html.dark-mode .Dialog-module_dialog__hiRBI,
+html.dark-mode .template-lib-module_dialog_body__QtL0J {
+  background-color: var(--dm-dialog-bg);
+  color: var(--dm-text);
+}
+
+html.dark-mode .Dialog-module_header__8QGek,
+html.dark-mode .Dialog-module_footer__PliV0 {
+  background-color: var(--dm-bg-alt);
+  color: var(--dm-text);
+  border-color: var(--dm-border);
+}
+
+html.dark-mode .Dialog-module_header__8QGek {
+  border-bottom: 1px solid var(--dm-border);
+}
+
+html.dark-mode .Dialog-module_footer__PliV0 {
+  border-top: 1px solid var(--dm-border);
+}
+
+html.dark-mode .Dialog-module_buttonTop__91ha8,
+html.dark-mode .template-lib-module_dialogHeader__-AmwE {
+  color: var(--dm-text);
+}
+
+/* Dialog footer buttons (Cancel / OK / Add) */
+html.dark-mode .Dialog-module_footer__PliV0 .Dialog-module_ok__BUQ6q,
+html.dark-mode .Dialog-module_footer__PliV0 .Dialog-module_cancel__8d83c {
+  background-color: var(--dm-bg-alt);
+  color: var(--dm-text);
+  border: 1px solid var(--dm-border);
+}
+
+html.dark-mode
+  .Dialog-module_footer__PliV0
+  .Dialog-module_ok__BUQ6q:hover,
+html.dark-mode
+  .Dialog-module_footer__PliV0
+  .Dialog-module_cancel__8d83c:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+html.dark-mode
+  .Dialog-module_footer__PliV0
+  .Dialog-module_ok__BUQ6q:disabled,
+html.dark-mode
+  .Dialog-module_footer__PliV0
+  .Dialog-module_cancel__8d83c:disabled {
+  background-color: var(--dm-bg-alt);
+  color: var(--dm-muted);
+  border-color: var(--dm-border);
+}
+
+/* Generic groups dialog (Extended Table) */
+html.dark-mode .ButtonGenSet-module_button__hBoCQ {
+  background-color: var(--dm-bg-alt);
+  color: var(--dm-text);
+  border: 1px solid var(--dm-border);
+}
+
+html.dark-mode .ButtonGenSet-module_button__hBoCQ:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: var(--dm-toolbar-icon-active);
+}
+
+html.dark-mode
+  .ButtonGenSet-module_button__hBoCQ.ButtonGenSet-module_selected__XAfYj,
+html.dark-mode .ButtonGenSet-module_button__hBoCQ:focus {
+  background-color: var(--dm-toolbar-icon-active);
+  border-color: var(--dm-toolbar-icon-active);
+  color: #ffffff;
+}
+
+html.dark-mode .ButtonGenSet-module_button__hBoCQ:disabled {
+  border-color: var(--dm-border);
+  color: var(--dm-muted);
+}
+
+/* Periodic Table tiles */
+html.dark-mode .ElementsTable-module_table__iNPVY .ElementsTable-module_button__xCaL4 {
+  color: #ffffff;
+}
+
+html.dark-mode
+  .ElementsTable-module_table__iNPVY
+  .ElementsTable-module_alkali__sM9z9 {
+  background-color: #c0485e;
+  border-color: #c0485e;
+}
+
+html.dark-mode
+  .ElementsTable-module_table__iNPVY
+  .ElementsTable-module_alkaline-earth__t2h2s {
+  background-color: #d09755;
+  border-color: #d09755;
+}
+
+html.dark-mode
+  .ElementsTable-module_table__iNPVY
+  .ElementsTable-module_metalloid__Ui4Y8 {
+  background-color: #9aa35f;
+  border-color: #9aa35f;
+}
+
+html.dark-mode
+  .ElementsTable-module_table__iNPVY
+  .ElementsTable-module_other-nonmetal__mbkMN {
+  background-color: #98ad47;
+  border-color: #98ad47;
+}
+
+html.dark-mode
+  .ElementsTable-module_table__iNPVY
+  .ElementsTable-module_post-transition__k4C-G {
+  background-color: #777e88;
+  border-color: #777e88;
+}
+
+html.dark-mode
+  .ElementsTable-module_table__iNPVY
+  .ElementsTable-module_transition__GCnID {
+  background-color: #bf5f73;
+  border-color: #bf5f73;
+}
+
+html.dark-mode
+  .ElementsTable-module_table__iNPVY
+  .ElementsTable-module_lanthanide__wVoLa {
+  background-color: #a45fb0;
+  border-color: #a45fb0;
+}
+
+html.dark-mode
+  .ElementsTable-module_table__iNPVY
+  .ElementsTable-module_actinide__bVCBg {
+  background-color: #b34f81;
+  border-color: #b34f81;
+}
+
+html.dark-mode
+  .ElementsTable-module_table__iNPVY
+  .ElementsTable-module_halogen__W6EjM {
+  background-color: #b4ae56;
+  border-color: #b4ae56;
+}
+
+html.dark-mode
+  .ElementsTable-module_table__iNPVY
+  .ElementsTable-module_noble__65B92 {
+  background-color: #4ea3b4;
+  border-color: #4ea3b4;
+}
+
+html.dark-mode
+  .ElementsTable-module_table__iNPVY
+  .ElementsTable-module_unknown-props__d9rq4 {
+  background-color: #6f777f;
+  border-color: #6f777f;
+}
+
+html.dark-mode .GenGroup-module_legendMain__h-Wl3,
+html.dark-mode .GenGroup-module_legend__JWafm {
+  color: var(--dm-text) !important;
+}
+
+html.dark-mode .GenSet-module_legendBox__0zIAk > legend,
+html.dark-mode .GenSet-module_genGroupLegendBox__CSTQr > legend {
+  color: var(--dm-muted) !important;
+}
+
+/* Results container (area behind template tiles) */
+html.dark-mode .template-lib-module_resultsContainer__KnPBZ {
+  background-color: var(--dm-dialog-bg);
+}
+
+/* Search input row */
+html.dark-mode .template-lib-module_inputContainer__dxoHA {
+  background-color: #23252f;
+}
+
+html.dark-mode .template-lib-module_inputContainer__dxoHA input[type='search'] {
+  background-color: #23252f;
+  color: var(--dm-text);
+  border: 1px solid var(--dm-border);
+}
+
+html.dark-mode
+  .template-lib-module_inputContainer__dxoHA
+  input[type='search']::placeholder {
+  color: var(--dm-muted);
+}
+
+html.dark-mode .template-lib-module_searchIcon__o7cAy {
+  color: var(--dm-muted);
+}
+
+/* Tabs strip */
+html.dark-mode .template-lib-module_tabs__YkpEG {
+  background-color: var(--dm-bg-alt);
+  border-bottom: 1px solid var(--dm-border);
+}
+
+/* Footer controls */
+html.dark-mode .template-lib-module_dialog_body__QtL0J .template-lib-module_saveButton__8PE6t {
+  background-color: var(--dm-bg-alt);
+  color: var(--dm-text);
+  border: 1px solid var(--dm-border);
+}
+
+html.dark-mode
+  .template-lib-module_dialog_body__QtL0J
+  .template-lib-module_saveButton__8PE6t:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: var(--dm-text);
+  border-color: var(--dm-border);
+}
+
+html.dark-mode [data-testid='add-to-canvas-button'] {
+  color: var(--dm-text);
+}
+
+/* Structure Library tabs strip details */
+html.dark-mode .template-lib-module_tabs__YkpEG,
+html.dark-mode .template-lib-module_tabs__YkpEG .MuiTabs-scroller {
+  background-color: #262833;
+}
+
+html.dark-mode .template-lib-module_tabs__YkpEG .MuiTabs-flexContainer {
+  background-color: #262833;
+}
+
+html.dark-mode .template-lib-module_tabs__YkpEG .MuiTab-root {
+  color: var(--dm-muted);
+}
+
+html.dark-mode .template-lib-module_tabs__YkpEG .MuiTab-root.Mui-selected {
+  color: var(--dm-text);
+}
+
+html.dark-mode .template-lib-module_tabs__YkpEG .MuiTabs-indicator {
+  background-color: var(--dm-toolbar-icon-active);
+}
+
+/* Make the dialog stand out against the canvas */
+html.dark-mode .Dialog-module_dialog__hiRBI {
+  border: 1px solid var(--dm-border);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8);
+}
+
+/* --- Dialog scrollbars --------------------------------------------------- */
+
+/* WebKit-based browsers */
+html.dark-mode .Dialog-module_dialog__hiRBI ::-webkit-scrollbar {
+  width: 8px;
+}
+
+html.dark-mode .Dialog-module_dialog__hiRBI ::-webkit-scrollbar-track {
+  background-color: #1a1b21;
+}
+
+html.dark-mode .Dialog-module_dialog__hiRBI ::-webkit-scrollbar-thumb {
+  background-color: #3f414f;
+  border-radius: 4px;
+  border: 1px solid #1a1b21;
+}
+
+/* Firefox and other modern browsers */
+html.dark-mode .Dialog-module_dialog__hiRBI * {
+  scrollbar-width: thin;
+  scrollbar-color: #3f414f #1a1b21;
+}
+
+/* --- Structure template tables (all groups/tabs) ------------------------- */
+
+/* Accordion body behind template grids (all groups/tabs) */
+html.dark-mode .Dialog-module_dialog__hiRBI .MuiAccordionDetails-root {
+  background-color: var(--dm-dialog-bg);
+}
+
+/* Template tables in Structure Library & similar dialogs */
+html.dark-mode .TemplateTable-module_tableContent__dnVKg {
+  background-color: var(--dm-dialog-bg);
+}
+
+/* Individual template tiles/cards */
+html.dark-mode .TemplateTable-module_td__6LIhx {
+  background-color: var(--dm-card-bg);
+  border: 1px solid var(--dm-card-border);
+}
+
+/* Structure preview area */
+html.dark-mode .TemplateTable-module_struct__lOLBI {
+  background-color: transparent;
+}
+
+/* Make black strokes/fills visible on dark */
+html.dark-mode .TemplateTable-module_struct__lOLBI svg path[stroke="#000000"] {
+  stroke: var(--dm-bond);
+}
+
+html.dark-mode .TemplateTable-module_struct__lOLBI svg path[fill="#000000"] {
+  fill: var(--dm-bond);
+}
+
+html.dark-mode .TemplateTable-module_struct__lOLBI svg text[fill="#000000"] {
+  fill: var(--dm-bond);
+}
+
+/* Template name text */
+html.dark-mode .TemplateTable-module_structTitle__2XUWI {
+  color: var(--dm-text);
+}
+
+/* Edit (pencil) button on each tile */
+html.dark-mode
+  .TemplateTable-module_button__dpOF0.TemplateTable-module_editButton__A0BoE {
+  background-color: #23252f;
+  color: var(--dm-text);
+  border: 1px solid var(--dm-border);
+}
+
+html.dark-mode
+  .TemplateTable-module_button__dpOF0.TemplateTable-module_editButton__A0BoE:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+/* --- Logo ---------------------------------------------------------------- */
+
+html.dark-mode img[src*="logo"],
+html.dark-mode svg[class*="Logo"] {
+  filter: var(--dm-logo-filter);
+}
